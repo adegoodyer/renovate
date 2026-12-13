@@ -4,6 +4,7 @@
 package operator
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -85,11 +86,59 @@ func (c *Client) Jobs(ctx context.Context) ([]Job, error) {
 	return jobs, nil
 }
 
+// Run queues one repo of the job. The operator starts it within about ten
+// seconds, or once the job's and its own limits on parallel runs allow.
+// Check the repo isn't running first: the operator would queue another run
+// for after it, and drop any options, without saying so.
+func (c *Client) Run(ctx context.Context, job Job, repo string) error {
+	return c.post(ctx, "/api/v1/renovate", map[string]any{
+		"renovateJob": job.Name, "namespace": job.Namespace, "project": repo,
+	})
+}
+
+// RunAll queues the given repos of the job. The operator skips any that are
+// queued or running by then.
+func (c *Client) RunAll(ctx context.Context, job Job, repos []string) error {
+	if len(repos) == 0 {
+		// The operator takes an empty list to mean every repo.
+		return errors.New("no repos to run")
+	}
+	return c.post(ctx, "/api/v1/renovate/all", map[string]any{
+		"renovateJob": job.Name, "namespace": job.Namespace, "projects": repos,
+	})
+}
+
 func (c *Client) get(ctx context.Context, path string, into any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
 	if err != nil {
 		return err
 	}
+	return c.do(req, path, into)
+}
+
+func (c *Client) post(ctx context.Context, path string, body any) error {
+	b, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+path, bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	var done struct {
+		Message string `json:"message"`
+	}
+	if err := c.do(req, path, &done); err != nil {
+		return err
+	}
+	if done.Message == "" {
+		return unexpected(path, errors.New("no message in it"))
+	}
+	return nil
+}
+
+func (c *Client) do(req *http.Request, path string, into any) error {
 	req.Header.Set("Accept", "application/json")
 	resp, err := c.http.Do(req)
 	if err != nil {

@@ -45,14 +45,15 @@ func run(t *testing.T, version, jobs string, args ...string) result {
 }
 
 // runAgainst executes the command line against handler, and fails the test
-// on anything but a GET.
+// if any command but run sends something other than a GET.
 func runAgainst(t *testing.T, ctx context.Context, handler http.HandlerFunc, args ...string) result {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	xdg.Reload()
 	t.Cleanup(xdg.Reload)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
+		queues := args[0] == "run" && strings.HasPrefix(r.URL.Path, "/api/v1/renovate") && r.URL.Path != "/api/v1/renovatejobs"
+		if r.Method != http.MethodGet && !queues {
 			t.Errorf("sent %s %s", r.Method, r.URL)
 		}
 		handler(w, r)
