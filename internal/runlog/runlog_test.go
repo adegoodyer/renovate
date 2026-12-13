@@ -46,3 +46,30 @@ func TestFinished(t *testing.T) {
 		t.Error("wrong line counted as the end")
 	}
 }
+
+func TestWouldDo(t *testing.T) {
+	for line, want := range map[string]string{
+		`{"msg":"DRY-RUN: Would create PR","prTitle":"Update x","branch":"renovate/x"}`:                                                         "create PR (Update x)",
+		`{"msg":"DRY-RUN: Would commit files to branch renovate/go-1.x. See debug logs for raw commit information","branch":"renovate/go-1.x"}`: "commit files to branch renovate/go-1.x",
+		`{"msg":"DRY-RUN: Would ensure edited/blocked PR comment in PR #34","branch":"renovate/goreleaser-2.x"}`:                                "ensure edited/blocked PR comment in PR #34 (renovate/goreleaser-2.x)",
+		`{"msg":"DRY-RUN: Would close Dependency Dashboard","title":"Dependency Dashboard"}`:                                                    "close Dependency Dashboard",
+		`{"msg":"DRY-RUN: Would save repository cache."}`:                                                                                       "",
+		`{"msg":"PR created","prTitle":"Update x"}`:                                                                                             "",
+	} {
+		if got := Parse([]byte(line)).WouldDo(); got != want {
+			t.Errorf("%s: got %q, want %q", line, got, want)
+		}
+	}
+}
+
+func TestBaseBranches(t *testing.T) {
+	for line, want := range map[string]string{
+		`{"msg":"x","baseBranch":"main"}`:                     "main",
+		`{"msg":"baseBranches","baseBranches":["main","v1"]}`: "main v1",
+		`{"msg":"config","baseBranches":["main"]}`:            "",
+	} {
+		if got := strings.Join(Parse([]byte(line)).BaseBranches(), " "); got != want {
+			t.Errorf("%s: got %q, want %q", line, got, want)
+		}
+	}
+}

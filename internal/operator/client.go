@@ -86,14 +86,19 @@ func (c *Client) Jobs(ctx context.Context) ([]Job, error) {
 	return jobs, nil
 }
 
-// Run queues one repo of the job. The operator starts it within about ten
-// seconds, or once the job's and its own limits on parallel runs allow.
-// Check the repo isn't running first: the operator would queue another run
-// for after it, and drop any options, without saying so.
-func (c *Client) Run(ctx context.Context, job Job, repo string) error {
-	return c.post(ctx, "/api/v1/renovate", map[string]any{
-		"renovateJob": job.Name, "namespace": job.Namespace, "project": repo,
-	})
+// Run queues one repo of the job; opts may be nil. The operator starts it
+// within about ten seconds, or once the job's and its own limits on parallel
+// runs allow.
+//
+// Look at the repo's state first, as the operator accepts requests it then
+// changes: while the repo is running it drops one with options, and while a
+// run is queued the two become one, which keeps the options of either.
+func (c *Client) Run(ctx context.Context, job Job, repo string, opts *RunOptions) error {
+	body := map[string]any{"renovateJob": job.Name, "namespace": job.Namespace, "project": repo}
+	if opts != nil {
+		body["executionOptions"] = opts
+	}
+	return c.post(ctx, "/api/v1/renovate", body)
 }
 
 // RunAll queues the given repos of the job. The operator skips any that are

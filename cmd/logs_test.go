@@ -23,12 +23,14 @@ type state struct {
 	status, since, extra string
 }
 
+type logHandlers []func(http.ResponseWriter, *http.Request)
+
 // logServer answers each look at the jobs with the next state, then repeats
 // the last, and each request for the log with the next entry of logs.
 type logServer struct {
 	mu        sync.Mutex
 	states    []state
-	logs      []func(http.ResponseWriter, *http.Request)
+	logs      logHandlers
 	suspended bool
 	query     string
 }
@@ -95,7 +97,7 @@ const (
 )
 
 func TestLogs(t *testing.T) {
-	type handlers = []func(http.ResponseWriter, *http.Request)
+	type handlers = logHandlers
 	for _, tc := range []struct {
 		name   string
 		states []state
@@ -165,7 +167,7 @@ func TestLogs(t *testing.T) {
 }
 
 func TestLogsJSONIsTheRawLog(t *testing.T) {
-	srv := &logServer{states: []state{{"completed", finish, ""}}, logs: []func(http.ResponseWriter, *http.Request){stream(lineStart, lineEnd)}}
+	srv := &logServer{states: []state{{"completed", finish, ""}}, logs: logHandlers{stream(lineStart, lineEnd)}}
 	res := runAgainst(t, context.Background(), srv.handle, "logs", "acme/web", "--json", "--context", "home")
 	if res.out != lineStart+"\n"+lineEnd+"\n" {
 		t.Errorf("got %q", res.out)
@@ -182,7 +184,7 @@ func TestFollowRefusesSuspendedQueue(t *testing.T) {
 
 func TestInterruptedFollow(t *testing.T) {
 	for name, s := range map[string]state{"watching": {"running", start, ""}, "queued": {"scheduled", start, ""}} {
-		srv := &logServer{states: []state{s}, logs: []func(http.ResponseWriter, *http.Request){hang(lineStart)}}
+		srv := &logServer{states: []state{s}, logs: logHandlers{hang(lineStart)}}
 		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 		res := runAgainst(t, ctx, srv.handle, "logs", "acme/web", "-f", "--context", "home")
 		cancel()

@@ -69,6 +69,54 @@ func Parse(b []byte) Line {
 // repo.
 func (l Line) Finished() bool { return l.Msg == "Repository finished" }
 
+// WouldDo is what Renovate says it left undone in a dry run ("create PR
+// (Update x to v2)"), or empty.
+func (l Line) WouldDo() string {
+	text, ok := strings.CutPrefix(l.Msg, "DRY-RUN: ")
+	if !ok {
+		return ""
+	}
+	text = strings.TrimPrefix(term.Clean(text), "Would ")
+	text = strings.TrimSuffix(text, ". See debug logs for raw commit information")
+	text = strings.TrimSuffix(text, ".")
+	if text == "save repository cache" {
+		return "" // Renovate's own housekeeping, on every run
+	}
+	for _, key := range []string{"prTitle", "branch"} {
+		if v := l.text(key); v != "" && !strings.Contains(text, v) {
+			return text + " (" + v + ")"
+		}
+	}
+	return text
+}
+
+// BaseBranches are the branches this line shows Renovate working on.
+func (l Line) BaseBranches() []string {
+	if b := l.text("baseBranch"); b != "" {
+		return []string{b}
+	}
+	if l.Msg == "baseBranches" {
+		for _, f := range l.Fields {
+			var list []string
+			if f.Key == "baseBranches" && json.Unmarshal(f.Value, &list) == nil {
+				return list
+			}
+		}
+	}
+	return nil
+}
+
+// text is a field's value when it is a string.
+func (l Line) text(key string) string {
+	for _, f := range l.Fields {
+		var v string
+		if f.Key == key && json.Unmarshal(f.Value, &v) == nil {
+			return term.Clean(v)
+		}
+	}
+	return ""
+}
+
 // Format is "15:04:05  WARN  message  key=value", in local time.
 func (l Line) Format(style term.Style) string {
 	var parts []string

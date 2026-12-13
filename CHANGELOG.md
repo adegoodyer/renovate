@@ -12,3 +12,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `renovate logs <owner/repo>`: the latest run's log as readable lines, or raw with `--json`. `--follow` watches a run until it ends, or waits for a queued one, and exits 1 if it failed or was cancelled.
 - Tab completion for `--context` from the kubeconfig's contexts. Set it up with `renovate completion` (see the README).
 - `renovate run <job | owner/repo>`: run Renovate now, on one repo or every repo in a job. `--follow` watches until it ends, and exits 1 if a run failed or was cancelled.
+- `renovate run <owner/repo> --dry-run`: see what a run would do without changing anything. `--branch` tries the Renovate config on another branch.

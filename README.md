@@ -7,6 +7,7 @@ Command line for the [renovate-operator](https://github.com/mogenius/renovate-op
   - [Configure](#configure)
   - [Status](#status)
   - [Run](#run)
+    - [Dry Run](#dry-run)
   - [Logs](#logs)
   - [Exit Codes](#exit-codes)
   - [Good to Know](#good-to-know)
@@ -67,6 +68,18 @@ renovate run mrm --follow              # every repo in the mrm job: a line as ea
 - one repo: refused when it is already running. A job: repos already queued or running are skipped
 - refused when the job is suspended, as the run would sit in the queue
 - only repos the operator already knows - a scheduled run also looks for new ones
+
+### Dry Run
+```bash
+renovate run adegoodyer/mrm --dry-run --follow                       # what would a run do?
+renovate run adegoodyer/mrm --dry-run --branch new-config --follow   # ...with the Renovate config on this branch?
+```
+
+- changes nothing: Renovate logs what it would do, and the summary lists it
+- one repo at a time, and refused while a normal run is queued - the operator would turn that into the dry run
+- `--branch` uses the branch's files too, so bring it up to date with the default branch first, or updates already merged there show again
+- a repo whose config sets its own base branches ignores `--branch`: it says so and exits 2
+- afterwards `status` shows the dry run's age and duration, next to the last normal run's pull requests and warnings
 
 ## Logs
 ```bash
