@@ -48,7 +48,7 @@ task release:next               # what Monday's release would ship
 - [release.py](.github/scripts/release.py) picks the version, dates the CHANGELOG section, commits and tags; the workflow pushes both and publishes the four archives
   - Added, Changed, Deprecated or Removed notes -> minor; anything else -> patch
 - by hand, from the Actions tab: an early release, a dry run, or a chosen version
-  - **the first release and any major need the version chosen** - nothing is released until `v0.1.0` is
+  - **a major needs the version chosen** - it is never picked for you
 - stops without pushing if the checks fail or master moved meanwhile: run it again
 
 ## Dependencies

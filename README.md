@@ -15,10 +15,22 @@ Command line for the [renovate-operator](https://github.com/mogenius/renovate-op
 > Not Renovate's own CLI. Its npm package also installs a command called `renovate`.
 
 ## Install
-From a checkout (needs Go and [Task](https://taskfile.dev)):
+Linux and macOS, amd64 and arm64. Pick one:
 
 ```bash
-task install
+# with Go 1.27 or newer
+go install github.com/adegoodyer/renovate@latest
+
+# or a release archive: unpack it and put renovate on your PATH
+# https://github.com/adegoodyer/renovate/releases
+
+# or from a checkout (needs Go and Task: https://taskfile.dev)
+git clone https://github.com/adegoodyer/renovate && cd renovate && task install && cd -
+```
+
+Check it worked:
+
+```bash
 renovate --version
 ```
 
