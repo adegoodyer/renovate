@@ -1,0 +1,115 @@
+name: Release
+
+# Mondays 08:00 UTC: release whatever master has gathered since the last tag - CHANGELOG [Unreleased] notes, Go module
+# bumps, a newer Go in mise.toml. Nothing new, no release. .github/scripts/release.py picks the
+# version from the notes, writes the dated CHANGELOG section, commits and tags; this pushes them
+# and publishes the GitHub release with the four archives.
+# Run it from the Actions tab for an early release, with a version (e.g. 1.0.0) to choose it, or as
+# a dry run to see what would ship (task release:next shows the same locally). The first release
+# needs the version: until there is a tag, Mondays do nothing.
+on:
+  schedule:
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version (X.Y.Z) - empty to work it out from CHANGELOG.md
+        required: false
+        default: ""
+      dry-run:
+        description: Only show what would be released
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # never tag a master that does not pass. The tests run dependencies' code, so they get a job of
+  # their own that cannot write to the repo.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          persist-credentials: false
+
+      # before the tests run, so they cannot choose what is released
+      - name: Note the commit
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+      # read only: master's CI writes it. Compiling client-go takes minutes
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum', 'mise.toml') }}
+          restore-keys: go-${{ runner.os }}-
+
+      - name: task check
+        run: task check
+
+  # Builds dependencies but never runs their code. The token goes only to the steps that push and
+  # publish, and to mise while it installs the tools.
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # the release commit, the tag and the GitHub release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.sha }} # what passed, even if master has moved since
+          fetch-depth: 0 # tags and history: the last version and the go.mod diff since it
+          persist-credentials: false
+
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          cache: false # the check job could have written to it
+
+      - name: Work out the release, commit and tag
+        id: next
+        env:
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry-run && '1' || '' }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898283+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898283+github-actions[bot]@users.noreply.github.com
+        run: python3 .github/scripts/release.py
+
+      # both or neither: a tag without its CHANGELOG commit, or the reverse, never lands. Refused
+      # if master has moved since the check: run it again.
+      - name: Push the release commit and tag
+        if: steps.next.outputs.version != ''
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: git -c credential.helper='!gh auth git-credential' push --atomic origin HEAD:refs/heads/master "v$VERSION"
+
+      - name: Publish the GitHub release
+        if: steps.next.outputs.version != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: task release
+
+      # so go install ...@latest sees the new version straight away; it can't read a private repo
+      - name: Tell the Go module proxy
+        if: steps.next.outputs.version != '' && !github.event.repository.private
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: curl -fsS "https://proxy.golang.org/github.com/adegoodyer/renovate/@v/v$VERSION.info"
