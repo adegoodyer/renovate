@@ -38,6 +38,7 @@ internal/
 ## Tasks
 ```bash
 task check                      # gofmt, vet, race tests - before committing
+task vuln                       # known vulnerabilities the code can reach
 task build                      # bin/renovate
 task test:live CONTEXT=<name>   # read-only, against a real operator - after each operator upgrade
 task release:next               # what Monday's release would ship
@@ -52,13 +53,16 @@ task release:next               # what Monday's release would ship
 - stops without pushing if the checks fail or master moved meanwhile: run it again
 
 ## Dependencies
-- [renovate.json](renovate.json): `go.mod`, [mise.toml](mise.toml) (Go, Task, GoReleaser) and the GitHub Actions
+- [renovate.json](renovate.json): `go.mod`, [mise.toml](mise.toml) (Go, Task, GoReleaser), `tools/go.mod` (govulncheck) and the GitHub Actions
 - merged by Renovate once CI passes, 3 days after the upstream release
 - merged by hand, as CI can't tell whether they work:
   - majors
   - new Kubernetes client minors - the port-forward needs a cluster: run `task test:live` on the branch
   - `go-cron` - keep the version in the operator's `go.mod`, or the next-run times can differ from the operator's
 - `go.mod`'s `go` line is the minimum Go and is raised by hand
+- **vulnerabilities** ([vulnerabilities.yml](.github/workflows/vulnerabilities.yml)): every PR and every Friday; fails only on ones the code can reach
+  - Renovate skips indirect modules, so update those by hand: `go get <module>@<fixed version> && go mod tidy`, and a Security line in the CHANGELOG
+  - a failed scan stops Renovate merging, but not a release. If the fixes come in separate PRs each fails on the other's: merge them by hand
 
 ## Roadmap
 1. ✅ connection, config, `status`

@@ -1,0 +1,28 @@
+name: Vulnerabilities
+
+# Known vulnerabilities in Go and the modules that the CLI's code can reach (task vuln). New ones are
+# published for code that hasn't changed, so also every Friday: time to fix it before Monday's release.
+on:
+  pull_request:
+  schedule:
+    - cron: "0 7 * * 5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+      - name: task vuln
+        run: task vuln

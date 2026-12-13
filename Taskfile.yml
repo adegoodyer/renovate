@@ -50,6 +50,11 @@ tasks:
       - task: vet
       - task: test:unit
 
+  vuln:
+    desc: Known vulnerabilities the code can reach (govulncheck, pinned in tools/go.mod)
+    cmds:
+      - go tool -modfile=tools/go.mod govulncheck ./...
+
   build:
     desc: Build the binary into bin/ (binary)
     cmds:
