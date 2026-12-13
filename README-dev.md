@@ -12,8 +12,9 @@
 ```
 main.go               build info from ldflags -> cmd
 cmd/                  cobra commands; root.go connects, status.go builds the report and prints it,
-                      run.go queues runs, discover.go looks for a job's repos, logs.go prints a log,
-                      follow.go waits for a run and reports how it ended
+                      run.go queues runs, cancel.go stops one, suspend.go suspends and resumes jobs,
+                      discover.go looks for a job's repos, logs.go prints a log, follow.go waits for a
+                      run and reports how it ended
 internal/
   config/             YAML config (strict, only read)
   kube/               kubeconfig context -> ready pod -> port-forward on 127.0.0.1
@@ -29,6 +30,7 @@ internal/
 - **A log ending doesn't mean the run ended**: the operator sends the same `done` when it loses the pod. A run's result comes from its state (`follow.go`)
 - **After queuing, wait for the repo's state to change** before believing it: the operator answers from a cache that can still hold the run before (`moved` in `run.go`)
 - **The operator makes one run of two requests**, and a dry run wins: look at the queue first (`runRepo`)
+- **Only cancel a running run**: for any other the operator cancels nothing, but still deletes the last run's log
 - **A dry run's result is only in its log**: the repo's PRs and warnings stay the last normal run's (`dryOutcome`)
 - **Each command sends only its own changes** (`changes` in `status_test.go`), and the others only GETs: the tests fail otherwise
 - **Say job and repo** - the API's "project" is a repo. Only `internal/operator` knows
@@ -70,3 +72,4 @@ task release:next               # what Monday's release would ship
 3. ✅ `run <job | owner/repo> [--follow]`
 4. ✅ `run <owner/repo> --dry-run [--branch <name>]`
 5. ✅ `discover <job>`
+6. ✅ `cancel <owner/repo>`, `suspend` and `resume <job>... | --all`

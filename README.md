@@ -23,6 +23,8 @@ Needs attention
   - [Status](#status)
   - [Run](#run)
     - [Dry Run](#dry-run)
+  - [Cancel](#cancel)
+  - [Suspend and Resume](#suspend-and-resume)
   - [Discover](#discover)
   - [Logs](#logs)
   - [Exit Codes](#exit-codes)
@@ -112,7 +114,7 @@ renovate run mrm --follow              # every repo in the mrm job: a line as ea
 
 - a normal run, with no confirmation: it opens, updates and merges pull requests as the repo's Renovate config says
 - one repo: refused when it is already running. A job: repos already queued or running are skipped
-- refused when the job is suspended, as the run would sit in the queue
+- refused when the job is [suspended](#suspend-and-resume), as the run would sit in the queue
 - only repos the operator already knows: [discover](#discover) looks for new ones
 
 ### Dry Run
@@ -126,6 +128,27 @@ renovate run adegoodyer/mrm --dry-run --branch new-config --follow   # ...with t
 - `--branch` uses the branch's files too, so bring it up to date with the default branch first, or updates already merged there show again
 - a repo whose config sets its own base branches ignores `--branch`: it says so and exits 2
 - afterwards `status` shows the dry run's age and duration, next to the last normal run's pull requests and warnings
+
+## Cancel
+```bash
+renovate cancel adegoodyer/mrm
+```
+
+- stops the repo's running run, with no confirmation, and deletes its log
+- what the run already pushed or merged stays; the next run carries on from there
+- only a run that has started: the operator can't take one out of the queue
+
+## Suspend and Resume
+```bash
+renovate suspend mrm     # start no runs until it is resumed
+renovate suspend --all   # every job, e.g. before a maintenance window
+renovate resume --all
+```
+
+- a run that is going finishes; queued ones wait and start on resume. Scheduled runs missed meanwhile don't
+- `resume --all` resumes every suspended job, whoever suspended it
+- the operator has to allow it: `authorization.suspendFromUI: true` in its Helm values
+- changes the RenovateJob in the cluster: a GitOps tool puts its own value back if its manifest sets `suspend`
 
 ## Discover
 ```bash

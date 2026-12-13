@@ -50,6 +50,9 @@ func run(t *testing.T, version, jobs string, args ...string) result {
 var changes = map[string][]string{
 	"run":      {"/api/v1/renovate", "/api/v1/renovate/all"},
 	"discover": {"/api/v1/discovery/start"},
+	"cancel":   {"/api/v1/renovate/cancel"},
+	"suspend":  {"/api/v1/renovatejob/suspend"},
+	"resume":   {"/api/v1/renovatejob/suspend"},
 }
 
 // runAgainst executes the command line against handler, and fails the test

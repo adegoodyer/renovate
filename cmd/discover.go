@@ -49,7 +49,7 @@ func (a *app) discover(ctx context.Context, target string) error {
 		return err
 	}
 	if before.Suspended {
-		return fmt.Errorf("job %s is suspended: the operator doesn't look for its repos until it is resumed", before.Name)
+		return fmt.Errorf("job %s is suspended: the operator doesn't look for its repos until it is resumed (renovate resume %s)", before.Name, before.Name)
 	}
 	if before.Rejected() {
 		return fmt.Errorf("the operator rejected job %s, so it won't look for its repos: %s", before.Name, term.Clean(before.AcceptedMessage))

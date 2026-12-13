@@ -17,6 +17,9 @@ type Job struct {
 	Accepted        *bool  `json:"accepted"`
 	AcceptedMessage string `json:"acceptedMessage"`
 	Suspended       bool   `json:"suspended"`
+	// MaySuspend is whether the operator lets anyone suspend and resume jobs
+	// through its API.
+	MaySuspend bool `json:"suspendFromUI"`
 	// Discovery is the last discovery's state, or scheduled when there has
 	// been none or its pod has been cleaned up.
 	Discovery State `json:"discoveryStatus"`
@@ -38,6 +41,13 @@ const (
 
 // Finished reports whether no run is queued or going.
 func (s State) Finished() bool { return s != StateScheduled && s != StateRunning }
+
+// SuspendResult says which jobs a suspend or resume changed, as
+// "namespace/name".
+type SuspendResult struct {
+	Changed   []string `json:"changed"`
+	Unchanged []string `json:"unchanged"`
+}
 
 // Repo is one repository's state and the result of its last normal run.
 type Repo struct {

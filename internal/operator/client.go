@@ -120,6 +120,30 @@ func (c *Client) Discover(ctx context.Context, job Job) error {
 	return c.post(ctx, "/api/v1/discovery/start", map[string]any{"renovateJob": job.Name, "namespace": job.Namespace})
 }
 
+// Cancel stops the repo's running run and deletes its log. Only call it for a
+// running repo: for any other the operator still deletes the last run's log.
+func (c *Client) Cancel(ctx context.Context, job Job, repo string) error {
+	return c.post(ctx, "/api/v1/renovate/cancel", map[string]any{"renovateJob": job.Name, "namespace": job.Namespace, "project": repo})
+}
+
+// SetSuspend suspends or resumes the jobs. When the operator can't change one
+// of them it still changes the others, and answers with an error.
+func (c *Client) SetSuspend(ctx context.Context, jobs []Job, suspend bool) (SuspendResult, error) {
+	const path = "/api/v1/renovatejob/suspend"
+	refs := make([]map[string]string, 0, len(jobs))
+	for _, j := range jobs {
+		refs = append(refs, map[string]string{"name": j.Name, "namespace": j.Namespace})
+	}
+	var done SuspendResult
+	if err := c.postFor(ctx, path, map[string]any{"renovateJobs": refs, "suspend": suspend}, &done); err != nil {
+		return done, err
+	}
+	if len(done.Changed)+len(done.Unchanged) == 0 {
+		return done, unexpected(path, errors.New("no jobs in it"))
+	}
+	return done, nil
+}
+
 func (c *Client) get(ctx context.Context, path string, into any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
 	if err != nil {
@@ -128,7 +152,21 @@ func (c *Client) get(ctx context.Context, path string, into any) error {
 	return c.do(req, path, into)
 }
 
+// post is for requests answered with only a message.
 func (c *Client) post(ctx context.Context, path string, body any) error {
+	var done struct {
+		Message string `json:"message"`
+	}
+	if err := c.postFor(ctx, path, body, &done); err != nil {
+		return err
+	}
+	if done.Message == "" {
+		return unexpected(path, errors.New("no message in it"))
+	}
+	return nil
+}
+
+func (c *Client) postFor(ctx context.Context, path string, body, into any) error {
 	b, err := json.Marshal(body)
 	if err != nil {
 		return err
@@ -138,16 +176,7 @@ func (c *Client) post(ctx context.Context, path string, body any) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	var done struct {
-		Message string `json:"message"`
-	}
-	if err := c.do(req, path, &done); err != nil {
-		return err
-	}
-	if done.Message == "" {
-		return unexpected(path, errors.New("no message in it"))
-	}
-	return nil
+	return c.do(req, path, into)
 }
 
 func (c *Client) do(req *http.Request, path string, into any) error {

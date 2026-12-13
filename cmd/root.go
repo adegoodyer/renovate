@@ -138,7 +138,8 @@ the config file.`,
 	pf.StringVar(&a.kubeContext, "context", "", "kube context of the cluster")
 	pf.StringVarP(&a.namespace, "namespace", "n", "", "the operator's namespace (default "+config.DefaultNamespace+")")
 	pf.BoolVar(&a.noColor, "no-color", false, "no colour (also NO_COLOR)")
-	root.AddCommand(a.statusCmd(), a.logsCmd(), a.runCmd(), a.discoverCmd())
+	root.AddCommand(a.statusCmd(), a.logsCmd(), a.runCmd(), a.discoverCmd(), a.cancelCmd(),
+		a.suspendCmd(), a.resumeCmd())
 	completeFlag(root, "context", completeContexts)
 	completeFlag(root, "namespace", cobra.NoFileCompletions)
 	return root
