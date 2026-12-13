@@ -20,14 +20,30 @@ import (
 	"github.com/adegoodyer/renovate/internal/operator"
 )
 
-// Exit codes. 1 is a followed run that failed or was cancelled.
 const (
-	exitOK     = 0
-	exitCannot = 2
+	exitOK          = 0
+	exitRunFailed   = 1 // a followed run failed or was cancelled
+	exitCannot      = 2
+	exitInterrupted = 130
 )
 
-// connectTimeout covers the port-forward and the calls status makes.
-const connectTimeout = 30 * time.Second
+// exitError carries an exit code other than exitCannot. err may be nil, when
+// the command has already said what happened.
+type exitError struct {
+	code int
+	err  error
+}
+
+func (e *exitError) Error() string {
+	if e.err == nil {
+		return fmt.Sprintf("exit %d", e.code)
+	}
+	return e.err.Error()
+}
+
+// callTimeout is how long connecting may take, and then each call that isn't
+// a log stream.
+const callTimeout = 30 * time.Second
 
 // app is one invocation: its output, global flags, and how it reaches the
 // operator and the time, which tests replace.
@@ -35,6 +51,9 @@ type app struct {
 	out, errOut io.Writer
 	now         func() time.Time
 	open        func(context.Context, kube.Target) (*tunnel, error)
+	// poll is how often a command waiting for a run looks at its state, and
+	// quiet how long a running log must pause to count as caught up.
+	poll, quiet time.Duration
 
 	configPath, kubeContext, namespace string
 	json, noColor                      bool
@@ -59,18 +78,34 @@ func openKube(ctx context.Context, t kube.Target) (*tunnel, error) {
 func Execute(version, commit, date string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	a := &app{out: os.Stdout, errOut: os.Stderr, now: time.Now, open: openKube}
+	a := newApp(os.Stdout, os.Stderr)
 	return a.run(ctx, versionLine(version, commit, date), os.Args[1:])
+}
+
+func newApp(out, errOut io.Writer) *app {
+	return &app{out: out, errOut: errOut, now: time.Now, open: openKube, poll: 2 * time.Second, quiet: time.Second}
 }
 
 func (a *app) run(ctx context.Context, version string, args []string) int {
 	root := a.rootCmd(version)
 	root.SetArgs(args)
-	if err := root.ExecuteContext(ctx); err != nil {
-		_, _ = fmt.Fprintln(a.errOut, "renovate: "+strings.TrimSpace(err.Error()))
-		return exitCannot
+	err := root.ExecuteContext(ctx)
+	if err == nil {
+		return exitOK
 	}
-	return exitOK
+	if ctx.Err() != nil {
+		return exitInterrupted
+	}
+	code := exitCannot
+	var ee *exitError
+	if errors.As(err, &ee) {
+		code = ee.code
+		if ee.err == nil {
+			return code
+		}
+	}
+	a.note(strings.TrimSpace(err.Error()))
+	return code
 }
 
 func (a *app) rootCmd(version string) *cobra.Command {
@@ -96,7 +131,7 @@ the config file.`,
 	pf.StringVar(&a.kubeContext, "context", "", "kube context of the cluster")
 	pf.StringVarP(&a.namespace, "namespace", "n", "", "the operator's namespace (default "+config.DefaultNamespace+")")
 	pf.BoolVar(&a.noColor, "no-color", false, "no colour (also NO_COLOR)")
-	root.AddCommand(a.statusCmd())
+	root.AddCommand(a.statusCmd(), a.logsCmd())
 	return root
 }
 
@@ -122,41 +157,72 @@ func (a *app) target() (kube.Target, error) {
 	return kube.Target{Context: c.Context, Namespace: c.Namespace, Service: c.Service}, nil
 }
 
-// connect opens the tunnel and checks the operator's version. The caller
-// closes the tunnel.
-func (a *app) connect(ctx context.Context) (*operator.Client, *tunnel, string, error) {
+// note tells the user something on stderr, where it can't get into piped
+// output.
+func (a *app) note(text string) { _, _ = fmt.Fprintln(a.errOut, "renovate: "+text) }
+
+// session is an open connection to the operator.
+type session struct {
+	client  *operator.Client
+	version string
+	tunnel  *tunnel
+	end     context.CancelFunc
+}
+
+func (s *session) close() {
+	s.end()
+	s.tunnel.close()
+}
+
+// connect opens the tunnel and checks the operator's version. The session
+// lasts until it is closed or ctx ends; only opening it is timed.
+func (a *app) connect(ctx context.Context) (*session, error) {
 	target, err := a.target()
 	if err != nil {
-		return nil, nil, "", err
+		return nil, err
+	}
+	ctx, end := context.WithCancelCause(ctx)
+	timer := time.AfterFunc(callTimeout, func() {
+		end(fmt.Errorf("no answer from %s in %s", target.Context, callTimeout))
+	})
+	defer timer.Stop()
+	fail := func(err error) (*session, error) {
+		if ctx.Err() != nil {
+			err = context.Cause(ctx)
+		}
+		end(nil)
+		return nil, err
 	}
 	t, err := a.open(ctx, target)
 	if err != nil {
-		return nil, nil, "", timeoutError(ctx, target.Context, err)
+		return fail(err)
 	}
-	client := operator.New(t.url)
-	version, err := client.Version(ctx)
-	if err != nil {
-		err = timeoutError(ctx, target.Context, t.explain(err))
+	s := &session{client: operator.New(t.url), tunnel: t, end: func() { end(nil) }}
+	if s.version, err = s.client.Version(ctx); err != nil {
+		err = s.explain(err)
 		t.close()
-		return nil, nil, "", err
+		return fail(err)
 	}
-	if !operator.Supported(version) {
-		_, _ = fmt.Fprintf(a.errOut, "renovate: warning: the operator is %s, and this CLI is written for %s.x\n", version, operator.SupportedMajor)
+	if !operator.Supported(s.version) {
+		a.note(fmt.Sprintf("warning: the operator is %s, and this CLI is written for %s.x", s.version, operator.SupportedMajor))
 	}
-	return client, t, version, nil
+	return s, nil
+}
+
+func (s *session) jobs(ctx context.Context) ([]operator.Job, error) {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	jobs, err := s.client.Jobs(ctx)
+	return jobs, s.explain(err)
 }
 
 // explain adds what the port-forward reported to a failed request.
-func (t *tunnel) explain(err error) error {
-	if p := t.problem(); p != "" {
-		return fmt.Errorf("%w (port-forward: %s)", err, p)
+func (s *session) explain(err error) error {
+	if err == nil {
+		return nil
 	}
-	return err
-}
-
-func timeoutError(ctx context.Context, name string, err error) error {
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return fmt.Errorf("no answer from %s in %s: %w", name, connectTimeout, err)
+	if p := s.tunnel.problem(); p != "" {
+		return fmt.Errorf("%w (port-forward: %s)", err, p)
 	}
 	return err
 }
