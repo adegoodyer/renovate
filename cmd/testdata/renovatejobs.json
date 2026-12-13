@@ -1,0 +1,18 @@
+[
+  {"name":"apps","namespace":"renovate-operator","cronExpression":"CRON_TZ=Europe/London 0 6-22 * * *","nextSchedule":"2026-12-13T14:00:00Z","discoveryStatus":"completed",
+   "projects":[
+    {"name":"acme/shop","namespace":"renovate-operator","lastTransition":"2026-12-13T13:12:00Z","duration":"12m 1s","status":"completed","renovateResultStatus":"done",
+     "prActivity":{"automerged":1,"created":0,"updated":1,"needsApproval":2,"unchanged":0,"prs":[
+       {"branch":"renovate/runner","number":476,"title":"Update runner to v2","action":"automerged"},
+       {"branch":"renovate/chart-10.x","number":474,"title":"Update \u001b[31mchart\u001b[0m to v10","action":"updated"}]},
+     "logIssues":{"warnCount":13,"errorCount":0,"issues":[{"level":40,"message":"Error obtaining docker token"},{"level":40,"message":"Package lookup failures"}]}},
+    {"name":"acme/web","namespace":"renovate-operator","lastTransition":"2026-12-13T13:01:00Z","status":"running","logIssues":{"warnCount":0,"errorCount":0}}],
+   "platform":"github","platformEndpoint":"https://api.github.com","accepted":true,"role":"admin","permissions":["logs"]},
+  {"name":"infra","namespace":"renovate-operator","cronExpression":"CRON_TZ=Europe/London 0 6 * * 1","nextSchedule":"2026-12-14T06:00:00Z","discoveryStatus":"scheduled",
+   "projects":[
+    {"name":"acme/infra","namespace":"renovate-operator","lastTransition":"2026-12-07T06:02:00Z","duration":"41s","status":"completed","renovateResultStatus":"done","logIssues":{"warnCount":0,"errorCount":0}},
+    {"name":"acme/web","namespace":"renovate-operator","lastTransition":"2026-11-30T06:02:00Z","duration":"2m 3s","status":"failed"}],
+   "platform":"github","platformEndpoint":"https://api.github.com","accepted":true,"permissions":["logs"]},
+  {"name":"paused","namespace":"renovate-operator","cronExpression":"0 5 * * *","discoveryStatus":"scheduled","projects":[],
+   "platform":"github","accepted":true,"permissions":["logs"],"suspended":true}
+]

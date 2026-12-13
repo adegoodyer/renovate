@@ -1,0 +1,21 @@
+# Binaries
+bin/
+dist/
+*.test
+
+# Coverage
+*.out
+
+# mise lock (mise.toml is the pin; Renovate bumps it, not the lock)
+mise.lock
+
+# Go workspace
+go.work
+go.work.sum
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store

@@ -1,0 +1,81 @@
+version: "3"
+
+vars:
+  BINARY: bin/renovate
+
+tasks:
+  default:
+    desc: Show available tasks (list)
+    cmds:
+      - task --list
+
+  deps:
+    desc: Download and tidy Go module dependencies (modules)
+    cmds:
+      - go mod tidy
+
+  fmt:
+    desc: Format Go source (gofmt)
+    cmds:
+      - gofmt -w .
+
+  vet:
+    desc: Run go vet (static checks)
+    cmds:
+      - go vet ./...
+
+  test:
+    desc: Run the tests against a fake operator (offline)
+    cmds:
+      - go test ./...
+
+  test:unit:
+    desc: Run the tests with race detector and coverage (race+cover)
+    cmds:
+      - go test -race -count=1 -cover ./...
+
+  test:live:
+    desc: Read-only check against a real operator in CONTEXT - run after each operator upgrade
+    requires:
+      vars: [CONTEXT]
+    env:
+      RENOVATE_LIVE_CONTEXT: '{{.CONTEXT}}'
+    cmds:
+      - go test -count=1 -run TestLive -v ./cmd
+
+  check:
+    desc: fmt check + vet + test:unit (pre-merge)
+    cmds:
+      - 'test -z "$(gofmt -l .)" || (gofmt -l . && echo "unformatted - run task fmt" && exit 1)'
+      - task: vet
+      - task: test:unit
+
+  build:
+    desc: Build the binary into bin/ (binary)
+    cmds:
+      - go build -o {{.BINARY}} .
+
+  install:
+    desc: Install to GOBIN, replacing the renovate on your PATH (install)
+    cmds:
+      - go install .
+
+  run:
+    desc: Run from source (pass args after --)
+    cmds:
+      - go run . {{.CLI_ARGS}}
+
+  release:check:
+    desc: Validate the GoReleaser config (config)
+    cmds:
+      - mise exec -- goreleaser check
+
+  release:snapshot:
+    desc: Build every release archive into dist/ without publishing (snapshot)
+    cmds:
+      - mise exec -- goreleaser release --snapshot --clean
+
+  clean:
+    desc: Remove build artifacts (bin/dist)
+    cmds:
+      - rm -rf bin dist
