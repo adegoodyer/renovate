@@ -20,8 +20,8 @@ const settlePolls = 30
 // the run ended: nil when it completed, exitRunFailed when it didn't. opts are
 // the run's, as far as they are known.
 func (a *app) follow(ctx context.Context, s *session, job operator.Job, repo operator.Repo, opts *operator.RunOptions) error {
-	said := a.watching // run has just queued it, and said so
-	a.watching = true
+	said := a.watching != "" // run has just queued it, and said so
+	a.watching = "the run"
 	if repo.State == operator.StateScheduled {
 		if job.Suspended {
 			return fmt.Errorf("%s is queued, but job %s is suspended: the run starts once the job is resumed", repo.Name, job.Name)

@@ -22,7 +22,7 @@ import (
 
 const (
 	exitOK          = 0
-	exitRunFailed   = 1 // a followed run failed or was cancelled
+	exitRunFailed   = 1 // a followed run failed or was cancelled, or a discovery failed
 	exitCannot      = 2
 	exitInterrupted = 130
 )
@@ -58,8 +58,9 @@ type app struct {
 	configPath, kubeContext, namespace string
 	json, noColor                      bool
 
-	// watching is set while following a run, which Ctrl-C doesn't stop.
-	watching bool
+	// watching is what the command is waiting for, e.g. "the run", when Ctrl-C
+	// doesn't stop it.
+	watching string
 }
 
 // tunnel is what a command needs of an open connection.
@@ -97,8 +98,8 @@ func (a *app) run(ctx context.Context, version string, args []string) int {
 		return exitOK
 	}
 	if ctx.Err() != nil {
-		if a.watching {
-			a.note("stopped watching: the run carries on")
+		if a.watching != "" {
+			a.note("stopped watching: " + a.watching + " carries on")
 		}
 		return exitInterrupted
 	}
@@ -137,7 +138,7 @@ the config file.`,
 	pf.StringVar(&a.kubeContext, "context", "", "kube context of the cluster")
 	pf.StringVarP(&a.namespace, "namespace", "n", "", "the operator's namespace (default "+config.DefaultNamespace+")")
 	pf.BoolVar(&a.noColor, "no-color", false, "no colour (also NO_COLOR)")
-	root.AddCommand(a.statusCmd(), a.logsCmd(), a.runCmd())
+	root.AddCommand(a.statusCmd(), a.logsCmd(), a.runCmd(), a.discoverCmd())
 	completeFlag(root, "context", completeContexts)
 	completeFlag(root, "namespace", cobra.NoFileCompletions)
 	return root
