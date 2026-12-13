@@ -111,6 +111,38 @@ Needs attention
 	}
 }
 
+func TestHeldBackUpdatesAreNotOpenPRs(t *testing.T) {
+	jobs := `[{"name":"apps","namespace":"renovate-operator","cronExpression":"0 6 * * *","nextSchedule":"2026-12-14T06:00:00Z","platform":"github","projects":[
+		{"name":"acme/shop","lastTransition":"2026-12-13T13:40:00Z","duration":"9s","status":"completed","renovateResultStatus":"done",
+		 "prActivity":{"created":1,"unchanged":2,"prs":[
+			{"branch":"renovate/go-1.x","number":7,"title":"Update Go","action":"created"},
+			{"branch":"renovate/chart-10.x","number":5,"title":"Update chart","action":"unchanged"},
+			{"branch":"renovate/go-modules","title":"Update modules","action":"unchanged"}]}}]}]`
+	res := run(t, "7.2.0", jobs, "status", "acme/shop", "--context", "home")
+	want := `   REPO       JOB   LAST RUN  TOOK  NEXT    OPEN PRS  MERGED  CREATED  UPDATED
+✓  acme/shop  apps  1m ago    9s    in 16h         2       -        1        -
+
+Pull requests for acme/shop (as of 1m ago)
+  created    Update Go       https://github.com/acme/shop/pull/7
+  unchanged  Update chart    https://github.com/acme/shop/pull/5
+  waiting    Update modules  renovate/go-modules
+
+1 repo, all fine
+`
+	if res.out != want {
+		t.Errorf("got:\n%s\nwant:\n%s", res.out, want)
+	}
+
+	res = run(t, "7.2.0", jobs, "status", "--json", "--context", "home")
+	var rep report
+	if err := json.Unmarshal([]byte(res.out), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if prs := rep.Jobs[0].Repos[0].PRs; prs.Unchanged != 1 || prs.Waiting != 1 || prs.List[2].Action != "waiting" {
+		t.Errorf("got %+v", prs)
+	}
+}
+
 func TestCountColours(t *testing.T) {
 	style := term.Style{Enabled: true}
 	cells := prCounts(&prReport{Merged: 1, Created: 2, Updated: 3})

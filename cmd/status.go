@@ -148,13 +148,16 @@ type repoReport struct {
 }
 
 type prReport struct {
-	Merged        int     `json:"merged"`
-	Created       int     `json:"created"`
-	Updated       int     `json:"updated"`
-	NeedsApproval int     `json:"needsApproval"`
-	Unchanged     int     `json:"unchanged"`
-	Truncated     bool    `json:"truncated"`
-	List          []prRow `json:"list"`
+	Merged        int `json:"merged"`
+	Created       int `json:"created"`
+	Updated       int `json:"updated"`
+	NeedsApproval int `json:"needsApproval"`
+	Unchanged     int `json:"unchanged"`
+	// Waiting are updates Renovate holds back, e.g. by its hourly PR limit.
+	// They have no PR yet; the operator calls them unchanged.
+	Waiting   int     `json:"waiting"`
+	Truncated bool    `json:"truncated"`
+	List      []prRow `json:"list"`
 }
 
 type prRow struct {
@@ -196,8 +199,13 @@ func buildPRs(j operator.Job, r operator.Repo) *prReport {
 	}
 	for _, pr := range p.PRs {
 		action := pr.Action
-		if action == "automerged" {
+		switch {
+		case action == "automerged":
 			action = "merged"
+		case action == "unchanged" && pr.Number == 0:
+			action = "waiting"
+			out.Waiting++
+			out.Unchanged--
 		}
 		out.List = append(out.List, prRow{
 			Number: pr.Number, Action: action, Title: pr.Title, Branch: pr.Branch, URL: j.PRURL(r.Name, pr.Number),
@@ -485,9 +493,9 @@ const (
 	noCount    = "-"
 )
 
-// prCounts are the cells for open, merged, created and updated. Open is as
-// the operator counts it: every PR the last run saw and didn't merge. Updates
-// waiting for approval have no PR yet, and are listed as needing attention.
+// prCounts are the cells for open, merged, created and updated. Open is every
+// PR the last run saw and didn't merge. Updates held back or waiting for
+// approval have no PR yet.
 func prCounts(p *prReport) []string {
 	if p == nil {
 		return nil
