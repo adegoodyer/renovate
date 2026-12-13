@@ -25,6 +25,15 @@ jobs:
       # Go, Task and GoReleaser at the versions in mise.toml
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
 
+      # Compiling client-go takes minutes: once for vet, once for the race tests, once per archive
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum', 'mise.toml') }}
+          restore-keys: go-${{ runner.os }}-
+
       - name: task check
         run: task check
 
