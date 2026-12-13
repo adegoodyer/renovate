@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `renovate status` counted updates Renovate is holding back, such as by its limit on new pull requests an hour, as open pull requests. They now show as `waiting` when you name a job or repo, and `--json` counts them in `waiting` instead of `unchanged`.
 
+### Security
+- `golang.org/x/net` 0.64.0 fixes [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051): a crafted hostname could use a lot of CPU.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added
