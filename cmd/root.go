@@ -132,6 +132,8 @@ the config file.`,
 	pf.StringVarP(&a.namespace, "namespace", "n", "", "the operator's namespace (default "+config.DefaultNamespace+")")
 	pf.BoolVar(&a.noColor, "no-color", false, "no colour (also NO_COLOR)")
 	root.AddCommand(a.statusCmd(), a.logsCmd())
+	completeFlag(root, "context", completeContexts)
+	completeFlag(root, "namespace", cobra.NoFileCompletions)
 	return root
 }
 

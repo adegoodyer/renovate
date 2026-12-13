@@ -10,3 +10,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `renovate status`: every repo's last run, next run and what needs attention. Name a job or a repo to see only that, with its pull requests; `--json` for scripts.
 - `renovate logs <owner/repo>`: the latest run's log as readable lines, or raw with `--json`. `--follow` watches a run until it ends, or waits for a queued one, and exits 1 if it failed or was cancelled.
+- Tab completion for `--context` from the kubeconfig's contexts. Set it up with `renovate completion` (see the README).

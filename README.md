@@ -20,6 +20,13 @@ task install
 renovate --version
 ```
 
+Tab completion, with your kube contexts after `--context` (bash; `renovate completion --help` for others):
+
+```bash
+mkdir -p ~/.local/share/bash-completion/completions
+renovate completion bash > ~/.local/share/bash-completion/completions/renovate
+```
+
 ## Configure
 `~/.config/renovate/config.yaml`:
 
