@@ -121,7 +121,7 @@ func (a *app) runNow(ctx context.Context, target, jobName string, opts *operator
 // canRun refuses a job whose runs would only sit in the queue.
 func canRun(job operator.Job) error {
 	if job.Suspended {
-		return fmt.Errorf("job %s is suspended: a run would wait in the queue until it is resumed", job.Name)
+		return fmt.Errorf("job %s is suspended: a run would wait in the queue until it is resumed (renovate resume %s)", job.Name, job.Name)
 	}
 	if job.Rejected() {
 		return fmt.Errorf("the operator rejected job %s, so it won't run: %s", job.Name, term.Clean(job.AcceptedMessage))
