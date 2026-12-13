@@ -75,6 +75,23 @@ tasks:
     cmds:
       - mise exec -- goreleaser release --snapshot --clean
 
+  release:next:
+    desc: Show what the weekly release would ship (VERSION=0.1.0 task release:next for the first one)
+    cmds:
+      - DRY_RUN=1 python3 .github/scripts/release.py
+
+  release:
+    desc: Publish the GitHub release for the current vX.Y.Z tag - the Release workflow runs this (needs GITHUB_TOKEN)
+    cmds:
+      # bin/, as --clean empties dist/
+      - mkdir -p bin
+      - awk '/^## \[/{p=index($0,"[{{.VERSION}}]")>0; next} p' CHANGELOG.md > bin/release-notes.md
+      - test -s bin/release-notes.md || (echo "no CHANGELOG section for {{.VERSION}}" && exit 1)
+      - mise exec -- goreleaser release --clean --release-notes bin/release-notes.md
+    vars:
+      VERSION:
+        sh: git describe --tags --exact-match | sed 's/^v//'
+
   clean:
     desc: Remove build artifacts (bin/dist)
     cmds:

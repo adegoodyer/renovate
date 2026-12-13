@@ -36,6 +36,11 @@ archives:
 checksum:
   name_template: checksums.txt
 
+# The notes come from CHANGELOG.md (--release-notes in task release). Don't set changelog.disable:
+# it drops those too, and the release goes out empty.
+changelog:
+  sort: asc
+
 release:
   draft: false
   prerelease: auto

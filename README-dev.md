@@ -4,6 +4,8 @@
   - [Layout](#layout)
   - [Rules](#rules)
   - [Tasks](#tasks)
+  - [Releasing](#releasing)
+  - [Dependencies](#dependencies)
   - [Roadmap](#roadmap)
 
 ## Layout
@@ -38,7 +40,25 @@ internal/
 task check                      # gofmt, vet, race tests - before committing
 task build                      # bin/renovate
 task test:live CONTEXT=<name>   # read-only, against a real operator - after each operator upgrade
+task release:next               # what Monday's release would ship
 ```
+
+## Releasing
+- automatic: Mondays 08:00 UTC ([release.yml](.github/workflows/release.yml)), if master has `[Unreleased]` notes, newer Go modules or a newer Go since the last tag
+- [release.py](.github/scripts/release.py) picks the version, dates the CHANGELOG section, commits and tags; the workflow pushes both and publishes the four archives
+  - Added, Changed, Deprecated or Removed notes -> minor; anything else -> patch
+- by hand, from the Actions tab: an early release, a dry run, or a chosen version
+  - **the first release and any major need the version chosen** - nothing is released until `v0.1.0` is
+- stops without pushing if the checks fail or master moved meanwhile: run it again
+
+## Dependencies
+- [renovate.json](renovate.json): `go.mod`, [mise.toml](mise.toml) (Go, Task, GoReleaser) and the GitHub Actions
+- merged by Renovate once CI passes, 3 days after the upstream release
+- merged by hand, as CI can't tell whether they work:
+  - majors
+  - new Kubernetes client minors - the port-forward needs a cluster: run `task test:live` on the branch
+  - `go-cron` - keep the version in the operator's `go.mod`, or the next-run times can differ from the operator's
+- `go.mod`'s `go` line is the minimum Go and is raised by hand
 
 ## Roadmap
 1. ✅ connection, config, `status`

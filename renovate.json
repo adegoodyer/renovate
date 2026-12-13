@@ -1,0 +1,67 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Every update automerges once CI passes, except the ones CI can't vouch for (see packageRules); the Monday Release workflow ships what was merged",
+  "extends": [
+    "config:recommended"
+  ],
+  "dependencyDashboard": {
+    "enabled": false
+  },
+  "timezone": "Europe/London",
+  "labels": [
+    "dependencies"
+  ],
+  "postUpdateOptions": [
+    "gomodTidy",
+    "gomodUpdateImportPaths"
+  ],
+  "automerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "merge-commit",
+  "platformAutomerge": false,
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "packageRules": [
+    {
+      "description": "majors by hand - a new major can build and still change behaviour",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "one PR for Go module minor and patch updates - they all touch go.mod and go.sum",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "groupName": "Go modules (minor and patch)"
+    },
+    {
+      "description": "Kubernetes client minors by hand - the port-forward needs a real cluster, which CI doesn't have: run task test:live first",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "k8s.io/**"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "groupName": "Kubernetes client (minor)",
+      "automerge": false
+    },
+    {
+      "description": "go-cron by hand - keep the version the operator uses, so H schedules give the same times",
+      "matchPackageNames": [
+        "github.com/netresearch/go-cron"
+      ],
+      "groupName": "go-cron",
+      "automerge": false
+    }
+  ]
+}
