@@ -56,6 +56,7 @@ renovate status --json
 | `!`  | the last run logged warnings, or an update is waiting for approval                                                 |
 
 - `OPEN PRS` is what the last run left open, including the ones it `CREATED` or `UPDATED`; `MERGED` is what it merged
+- an update Renovate is holding back, usually by its limit on new PRs an hour, isn't counted: name the job or repo to see it as `waiting`
 
 ## Run
 ```bash
