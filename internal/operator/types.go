@@ -17,6 +17,9 @@ type Job struct {
 	Accepted        *bool  `json:"accepted"`
 	AcceptedMessage string `json:"acceptedMessage"`
 	Suspended       bool   `json:"suspended"`
+	// Discovery is the last discovery's state, or scheduled when there has
+	// been none or its pod has been cleaned up.
+	Discovery State `json:"discoveryStatus"`
 }
 
 // Rejected reports whether the operator's policy refuses the job.

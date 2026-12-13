@@ -33,8 +33,8 @@ With --dry-run, for one repo, Renovate only logs what it would do. --branch
 makes it use the Renovate config on that branch, to try a config change before
 merging it. The result is only in the log, so --follow is the way to see it.
 
-A job's run covers the repos the operator already knows. Only a scheduled run
-looks for new ones.`,
+A job's run covers the repos the operator already knows: renovate discover looks
+for new ones.`,
 		Example: `  renovate run adegoodyer/mrm            # one repo
   renovate run adegoodyer/mrm --follow   # and watch its log
   renovate run mrm --follow              # every repo in the mrm job
@@ -155,7 +155,7 @@ func (a *app) runRepo(ctx context.Context, s *session, job operator.Job, repo op
 		what = "a dry run of "
 	}
 	if follow {
-		a.watching = true
+		a.watching = "the run"
 		a.note("queued " + what + repo.Name + ", waiting for it to start (Ctrl-C stops watching, not the run)")
 	}
 	if repo.State != operator.StateScheduled {
@@ -183,15 +183,15 @@ func (a *app) runRepo(ctx context.Context, s *session, job operator.Job, repo op
 	return a.follow(ctx, s, job, repo, opts)
 }
 
-// send queues runs. A request that fails without an answer may still have
+// send asks the operator to do something. A request that fails without an answer may still have
 // arrived.
-func (a *app) send(ctx context.Context, s *session, queue func(context.Context) error) error {
+func (a *app) send(ctx context.Context, s *session, request func(context.Context) error) error {
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	err := queue(ctx)
+	err := request(ctx)
 	var status *operator.StatusError
 	if err != nil && !errors.As(err, &status) {
-		return fmt.Errorf("%w - it may have been queued all the same: check renovate status", s.explain(err))
+		return fmt.Errorf("%w - it may have gone through all the same: check renovate status", s.explain(err))
 	}
 	return err
 }
@@ -240,7 +240,7 @@ func (a *app) runJob(ctx context.Context, s *session, job operator.Job, follow b
 // followJob prints a line each time one of the queued repos starts or ends,
 // and reports exitRunFailed unless all of them completed.
 func (a *app) followJob(ctx context.Context, s *session, job operator.Job, queued []operator.Repo) error {
-	a.watching = true
+	a.watching = "the run"
 	style := term.NewStyle(a.out, a.noColor)
 	width := 0
 	for _, r := range queued {

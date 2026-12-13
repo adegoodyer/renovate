@@ -113,6 +113,13 @@ func (c *Client) RunAll(ctx context.Context, job Job, repos []string) error {
 	})
 }
 
+// Discover makes the operator look for the repos the job covers. New ones are
+// queued; the job's others don't run. It starts nothing when a discovery is
+// running already.
+func (c *Client) Discover(ctx context.Context, job Job) error {
+	return c.post(ctx, "/api/v1/discovery/start", map[string]any{"renovateJob": job.Name, "namespace": job.Namespace})
+}
+
 func (c *Client) get(ctx context.Context, path string, into any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+path, nil)
 	if err != nil {

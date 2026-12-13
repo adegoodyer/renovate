@@ -23,6 +23,7 @@ Needs attention
   - [Status](#status)
   - [Run](#run)
     - [Dry Run](#dry-run)
+  - [Discover](#discover)
   - [Logs](#logs)
   - [Exit Codes](#exit-codes)
   - [Good to Know](#good-to-know)
@@ -112,7 +113,7 @@ renovate run mrm --follow              # every repo in the mrm job: a line as ea
 - a normal run, with no confirmation: it opens, updates and merges pull requests as the repo's Renovate config says
 - one repo: refused when it is already running. A job: repos already queued or running are skipped
 - refused when the job is suspended, as the run would sit in the queue
-- only repos the operator already knows - a scheduled run also looks for new ones
+- only repos the operator already knows: [discover](#discover) looks for new ones
 
 ### Dry Run
 ```bash
@@ -125,6 +126,15 @@ renovate run adegoodyer/mrm --dry-run --branch new-config --follow   # ...with t
 - `--branch` uses the branch's files too, so bring it up to date with the default branch first, or updates already merged there show again
 - a repo whose config sets its own base branches ignores `--branch`: it says so and exits 2
 - afterwards `status` shows the dry run's age and duration, next to the last normal run's pull requests and warnings
+
+## Discover
+```bash
+renovate discover mrm   # look for the repos the mrm job covers, as each scheduled run does
+```
+
+- a new repo gets its first run straight away: a normal one, that opens and merges pull requests. The job's other repos don't run
+- a repo the job no longer covers is dropped, with what the operator knew of its last run
+- waits for the result, usually under a minute
 
 ## Logs
 ```bash
@@ -139,12 +149,12 @@ renovate logs adegoodyer/mrm --json     # the raw log, one JSON object a line
 - `--job` picks the job when more than one covers the repo
 
 ## Exit Codes
-| Code  | Meaning                                                  |
-| ----- | -------------------------------------------------------- |
-| `0`   | ok - for `status`, even when something needs attention   |
-| `1`   | a followed run failed or was cancelled                   |
-| `2`   | couldn't do it: connection, config, unknown name, no log |
-| `130` | stopped with Ctrl-C                                      |
+| Code  | Meaning                                                       |
+| ----- | ------------------------------------------------------------- |
+| `0`   | ok - for `status`, even when something needs attention        |
+| `1`   | a followed run failed or was cancelled, or a discovery failed |
+| `2`   | couldn't do it: connection, config, unknown name, no log      |
+| `130` | stopped with Ctrl-C                                           |
 
 ## Good to Know
 - pull requests, warnings and errors are from the last run - a listed PR may be merged by now

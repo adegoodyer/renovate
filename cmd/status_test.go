@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,16 +45,22 @@ func run(t *testing.T, version, jobs string, args ...string) result {
 	}, args...)
 }
 
+// changes are the requests that change something, by the command that may
+// send them.
+var changes = map[string][]string{
+	"run":      {"/api/v1/renovate", "/api/v1/renovate/all"},
+	"discover": {"/api/v1/discovery/start"},
+}
+
 // runAgainst executes the command line against handler, and fails the test
-// if any command but run sends something other than a GET.
+// if the command sends anything but a GET or its own changes.
 func runAgainst(t *testing.T, ctx context.Context, handler http.HandlerFunc, args ...string) result {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	xdg.Reload()
 	t.Cleanup(xdg.Reload)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		queues := args[0] == "run" && strings.HasPrefix(r.URL.Path, "/api/v1/renovate") && r.URL.Path != "/api/v1/renovatejobs"
-		if r.Method != http.MethodGet && !queues {
+		if r.Method != http.MethodGet && !slices.Contains(changes[args[0]], r.URL.Path) {
 			t.Errorf("sent %s %s", r.Method, r.URL)
 		}
 		handler(w, r)

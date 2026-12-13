@@ -108,7 +108,7 @@ func TestRunRefuses(t *testing.T) {
 func TestRunRefusedByTheOperator(t *testing.T) {
 	s := &runServer{looks: [][]fakeRepo{one("completed", before, "")}, refuse: 500}
 	res := s.run(t, "acme/web")
-	if res.code != exitCannot || !strings.Contains(res.errOut, "failed to run Renovate") || strings.Contains(res.errOut, "queued all the same") {
+	if res.code != exitCannot || !strings.Contains(res.errOut, "failed to run Renovate") || strings.Contains(res.errOut, "all the same") {
 		t.Errorf("exit %d, stderr %q", res.code, res.errOut)
 	}
 }
@@ -121,7 +121,7 @@ func TestRunWithNoAnswerMayHaveBeenQueued(t *testing.T) {
 		}
 		s.handle(w, r)
 	}, "run", "acme/web", "--context", "home")
-	if res.code != exitCannot || !strings.Contains(res.errOut, "may have been queued all the same") {
+	if res.code != exitCannot || !strings.Contains(res.errOut, "may have gone through all the same") {
 		t.Errorf("exit %d, stderr %q", res.code, res.errOut)
 	}
 }

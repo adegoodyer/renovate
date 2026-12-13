@@ -12,8 +12,8 @@
 ```
 main.go               build info from ldflags -> cmd
 cmd/                  cobra commands; root.go connects, status.go builds the report and prints it,
-                      run.go queues runs, logs.go prints a log, follow.go waits for a run and
-                      reports how it ended
+                      run.go queues runs, discover.go looks for a job's repos, logs.go prints a log,
+                      follow.go waits for a run and reports how it ended
 internal/
   config/             YAML config (strict, only read)
   kube/               kubeconfig context -> ready pod -> port-forward on 127.0.0.1
@@ -30,7 +30,7 @@ internal/
 - **After queuing, wait for the repo's state to change** before believing it: the operator answers from a cache that can still hold the run before (`moved` in `run.go`)
 - **The operator makes one run of two requests**, and a dry run wins: look at the queue first (`runRepo`)
 - **A dry run's result is only in its log**: the repo's PRs and warnings stay the last normal run's (`dryOutcome`)
-- **Only `run` changes anything**: the tests fail if another command sends more than a GET
+- **Each command sends only its own changes** (`changes` in `status_test.go`), and the others only GETs: the tests fail otherwise
 - **Say job and repo** - the API's "project" is a repo. Only `internal/operator` knows
 - **Clean text from PRs and logs** (`term.Clean`) before printing it
 - every user-visible change gets a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md)
@@ -69,3 +69,4 @@ task release:next               # what Monday's release would ship
 2. ✅ `logs <owner/repo> [--follow]` - latest run only
 3. ✅ `run <job | owner/repo> [--follow]`
 4. ✅ `run <owner/repo> --dry-run [--branch <name>]`
+5. ✅ `discover <job>`
