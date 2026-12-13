@@ -1,6 +1,21 @@
 # renovate
 
-Command line for the [renovate-operator](https://github.com/mogenius/renovate-operator) (mogenius) in a Kubernetes cluster.
+Command line for the [renovate-operator](https://github.com/mogenius/renovate-operator) (mogenius) in a Kubernetes cluster: see what every repo's last run did and what needs attention, read and follow logs, and start runs or dry runs.
+
+```
+$ renovate status
+   REPO        JOB    LAST RUN        TOOK    NEXT    OPEN PRS  MERGED  CREATED  UPDATED
+✓  acme/api    apps   33m ago         1m 48s  in 19m         2       2        1        -
+✗  acme/infra  infra  failed 6d ago   41s     in 16h
+▸  acme/shop   apps   running for 1m          in 19m         4       -        -        1
+!  acme/web    apps   29m ago         3m 5s   in 19m         1       -        1        -
+
+Needs attention
+  ✗  acme/infra  the last run failed
+  !  acme/web    2 updates waiting for approval
+
+4 repos, 2 needing attention
+```
 
 - [renovate](#renovate)
   - [Install](#install)
@@ -60,6 +75,23 @@ renovate status                  # everything
 renovate status mrm              # no slash = a job: all its repos, with their PRs
 renovate status adegoodyer/mrm   # slash = one repo
 renovate status --json
+```
+
+A job or repo comes with its pull requests:
+
+```
+$ renovate status acme/api
+   REPO      JOB   LAST RUN  TOOK    NEXT    OPEN PRS  MERGED  CREATED  UPDATED
+✓  acme/api  apps  33m ago   1m 48s  in 19m         2       2        1        -
+
+Pull requests for acme/api (as of 33m ago)
+  merged     Update module golang.org/x/crypto to v0.55.0     https://github.com/acme/api/pull/211
+  merged     Update module github.com/spf13/cobra to v1.11.0  https://github.com/acme/api/pull/212
+  created    Update dependency go to v1.27.5                  https://github.com/acme/api/pull/214
+  unchanged  Update postgres Docker tag to v19                https://github.com/acme/api/pull/198
+  waiting    Update Node.js to v26                            renovate/node-26.x
+
+1 repo, all fine
 ```
 
 | Mark | Needs attention                                                                                                    |
