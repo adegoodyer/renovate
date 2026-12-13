@@ -29,16 +29,10 @@ type result struct {
 	closed      int
 }
 
-// run executes the command line against a fake operator.
+// run executes the command line against a fake operator with fixed jobs.
 func run(t *testing.T, version, jobs string, args ...string) result {
 	t.Helper()
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	xdg.Reload()
-	t.Cleanup(xdg.Reload)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
-			t.Errorf("status sent %s %s", r.Method, r.URL)
-		}
+	return runAgainst(t, context.Background(), func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v1/version":
 			_, _ = w.Write([]byte(`{"version":"` + version + `"}`))
@@ -47,17 +41,34 @@ func run(t *testing.T, version, jobs string, args ...string) result {
 		default:
 			http.NotFound(w, r)
 		}
+	}, args...)
+}
+
+// runAgainst executes the command line against handler, and fails the test
+// on anything but a GET.
+func runAgainst(t *testing.T, ctx context.Context, handler http.HandlerFunc, args ...string) result {
+	t.Helper()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	xdg.Reload()
+	t.Cleanup(xdg.Reload)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("sent %s %s", r.Method, r.URL)
+		}
+		handler(w, r)
 	}))
 	defer srv.Close()
 	var res result
 	var out, errOut bytes.Buffer
-	a := &app{out: &out, errOut: &errOut, now: func() time.Time { return testNow },
-		open: func(_ context.Context, target kube.Target) (*tunnel, error) {
-			res.target = target
-			res.opened++
-			return &tunnel{url: srv.URL, close: func() { res.closed++ }, problem: func() string { return "" }}, nil
-		}}
-	res.code = a.run(context.Background(), "renovate test", args)
+	a := newApp(&out, &errOut)
+	a.now = func() time.Time { return testNow }
+	a.poll, a.quiet = time.Millisecond, 50*time.Millisecond
+	a.open = func(_ context.Context, target kube.Target) (*tunnel, error) {
+		res.target = target
+		res.opened++
+		return &tunnel{url: srv.URL, close: func() { res.closed++ }, problem: func() string { return "" }}, nil
+	}
+	res.code = a.run(ctx, "renovate test", args)
 	res.out, res.errOut = out.String(), errOut.String()
 	if res.opened != res.closed {
 		t.Errorf("opened %d tunnels, closed %d", res.opened, res.closed)

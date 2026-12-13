@@ -57,6 +57,14 @@ func Clean(text string) string {
 	}, text)), " ")
 }
 
+// Truncate shortens plain text to width runes.
+func Truncate(text string, width int) string {
+	if utf8.RuneCountInString(text) <= width {
+		return text
+	}
+	return string([]rune(text)[:width-1]) + "…"
+}
+
 // Table lays out plain rows in columns. colour, if not nil, styles a padded
 // cell.
 func Table(w io.Writer, rows [][]string, colour func(row, col int, cell string) string) {

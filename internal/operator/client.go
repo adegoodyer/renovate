@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -92,7 +93,7 @@ func (c *Client) get(ctx context.Context, path string, into any) error {
 	req.Header.Set("Accept", "application/json")
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("calling the operator: %w", err)
+		return callError(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
@@ -108,15 +109,38 @@ func (c *Client) get(ctx context.Context, path string, into any) error {
 	return nil
 }
 
+// callError drops the URL net/http puts in front: it is the port-forward's
+// random local port.
+func callError(err error) error {
+	var u *url.Error
+	if errors.As(err, &u) {
+		err = u.Err
+	}
+	return fmt.Errorf("calling the operator: %w", err)
+}
+
+// StatusError is an answer other than 200.
+type StatusError struct {
+	Code    int
+	Path    string
+	Message string
+}
+
+func (e *StatusError) Error() string {
+	text := fmt.Sprintf("the operator answered %d to %s", e.Code, e.Path)
+	if e.Message != "" {
+		text += ": " + e.Message
+	}
+	return text
+}
+
 func statusError(code int, path string, body []byte) error {
 	if code == http.StatusUnauthorized || (code >= 300 && code < 400) {
 		return errors.New("the operator wants a login (its own OIDC or GitHub sign-in is on), which this CLI doesn't support")
 	}
 	var e struct{ Message string }
-	if json.Unmarshal(body, &e) == nil && e.Message != "" {
-		return fmt.Errorf("the operator answered %d to %s: %s", code, path, e.Message)
-	}
-	return fmt.Errorf("the operator answered %d to %s", code, path)
+	_ = json.Unmarshal(body, &e)
+	return &StatusError{Code: code, Path: path, Message: e.Message}
 }
 
 func unexpected(path string, err error) error {

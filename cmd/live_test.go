@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"os"
 	"testing"
-	"time"
 )
 
 // TestLive checks status against a real operator: `task test:live
@@ -17,7 +16,7 @@ func TestLive(t *testing.T) {
 		t.Skip("RENOVATE_LIVE_CONTEXT is not set")
 	}
 	var out, errOut bytes.Buffer
-	a := &app{out: &out, errOut: &errOut, now: time.Now, open: openKube}
+	a := newApp(&out, &errOut)
 	if code := a.run(context.Background(), "live", []string{"status", "--json", "--context", name}); code != exitOK {
 		t.Fatalf("exit %d: %s", code, errOut.String())
 	}

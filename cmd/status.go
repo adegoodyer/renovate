@@ -47,22 +47,20 @@ status exits 0 even when something needs attention.`,
 }
 
 func (a *app) status(ctx context.Context, target string) error {
-	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
-	defer cancel()
-	client, t, version, err := a.connect(ctx)
+	s, err := a.connect(ctx)
 	if err != nil {
 		return err
 	}
-	defer t.close()
-	all, err := client.Jobs(ctx)
+	defer s.close()
+	all, err := s.jobs(ctx)
 	if err != nil {
-		return t.explain(err)
+		return err
 	}
 	jobs, err := selectJobs(all, target)
 	if err != nil {
 		return err
 	}
-	report := buildReport(version, jobs, a.now())
+	report := buildReport(s.version, jobs, a.now())
 	if a.json {
 		enc := json.NewEncoder(a.out)
 		enc.SetIndent("", "  ")

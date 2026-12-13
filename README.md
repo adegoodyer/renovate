@@ -6,6 +6,8 @@ Command line for the [renovate-operator](https://github.com/mogenius/renovate-op
   - [Install](#install)
   - [Configure](#configure)
   - [Status](#status)
+  - [Logs](#logs)
+  - [Exit Codes](#exit-codes)
   - [Good to Know](#good-to-know)
 
 > Not Renovate's own CLI. Its npm package also installs a command called `renovate`.
@@ -45,7 +47,26 @@ renovate status --json
 | `!`  | the last run logged warnings, or an update is waiting for approval                                                 |
 
 - `OPEN PRS` is what the last run left open, including the ones it `CREATED` or `UPDATED`; `MERGED` is what it merged
-- exit codes: `0` ok, even when something needs attention; `2` couldn't do it (connection, config, unknown name)
+
+## Logs
+```bash
+renovate logs adegoodyer/mrm            # the latest run
+renovate logs adegoodyer/mrm --follow   # watch a run that is going, or wait for a queued one
+renovate logs adegoodyer/mrm --json     # the raw log, one JSON object a line
+```
+
+- only the latest run: the operator deletes the one before when a new one starts, and the latest when its pod is cleaned up. Its `LOG_STORE_MODE` setting keeps the latest for longer
+- large nested values show only on warnings and errors, shortened - `--json` has everything
+- Ctrl-C stops watching; the run carries on
+- `--job` picks the job when more than one covers the repo
+
+## Exit Codes
+| Code  | Meaning                                                  |
+| ----- | -------------------------------------------------------- |
+| `0`   | ok - for `status`, even when something needs attention   |
+| `1`   | a followed run failed or was cancelled                   |
+| `2`   | couldn't do it: connection, config, unknown name, no log |
+| `130` | stopped with Ctrl-C                                      |
 
 ## Good to Know
 - pull requests, warnings and errors are from the last run - a listed PR may be merged by now
