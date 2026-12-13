@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -15,8 +16,8 @@ import (
 )
 
 func (a *app) runCmd() *cobra.Command {
-	var follow bool
-	var job string
+	var follow, dryRun bool
+	var job, branch string
 	c := &cobra.Command{
 		Use:   "run <job | owner/repo>",
 		Short: "Run Renovate now",
@@ -28,24 +29,66 @@ Renovate config says.
 With --follow it watches until the run ends, and exits 1 if it fails or is
 cancelled. Ctrl-C stops watching; the run carries on.
 
+With --dry-run, for one repo, Renovate only logs what it would do. --branch
+makes it use the Renovate config on that branch, to try a config change before
+merging it. The result is only in the log, so --follow is the way to see it.
+
 A job's run covers the repos the operator already knows. Only a scheduled run
 looks for new ones.`,
 		Example: `  renovate run adegoodyer/mrm            # one repo
   renovate run adegoodyer/mrm --follow   # and watch its log
-  renovate run mrm --follow              # every repo in the mrm job`,
+  renovate run mrm --follow              # every repo in the mrm job
+  renovate run adegoodyer/mrm --dry-run --branch new-config --follow`,
 		Args:              cobra.ExactArgs(1),
 		ValidArgsFunction: cobra.NoFileCompletions,
 		RunE: func(c *cobra.Command, args []string) error {
-			return a.runNow(c.Context(), args[0], job, follow)
+			var opts *operator.RunOptions
+			if branch != "" && !dryRun {
+				return errors.New("--branch needs --dry-run: the operator never runs for real against another branch")
+			}
+			if dryRun {
+				if err := checkBranch(branch); err != nil {
+					return err
+				}
+				opts = &operator.RunOptions{DryRun: true, BaseBranch: branch}
+			}
+			return a.runNow(c.Context(), args[0], job, opts, follow)
 		},
 	}
 	c.Flags().BoolVarP(&follow, "follow", "f", false, "watch until the run ends")
 	c.Flags().StringVar(&job, "job", "", "the job, when more than one covers the repo")
+	c.Flags().BoolVar(&dryRun, "dry-run", false, "only log what Renovate would do (one repo)")
+	c.Flags().StringVar(&branch, "branch", "", "with --dry-run: use this branch and the Renovate config on it")
 	completeFlag(c, "job", cobra.NoFileCompletions)
+	completeFlag(c, "branch", cobra.NoFileCompletions)
 	return c
 }
 
-func (a *app) runNow(ctx context.Context, target, jobName string, follow bool) error {
+var branchName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,249}$`)
+
+// checkBranch applies the operator's rules: it refuses a bad name without
+// saying why.
+func checkBranch(name string) error {
+	if name == "" {
+		return nil
+	}
+	bad := !branchName.MatchString(name)
+	for _, s := range []string{"..", "//", "/.", ".lock/"} {
+		bad = bad || strings.Contains(name, s)
+	}
+	for _, s := range []string{"/", ".", ".lock"} {
+		bad = bad || strings.HasSuffix(name, s)
+	}
+	if bad {
+		return fmt.Errorf("the operator doesn't take %q as a branch: only letters, digits and . _ - / are allowed, starting with a letter or digit", name)
+	}
+	return nil
+}
+
+func (a *app) runNow(ctx context.Context, target, jobName string, opts *operator.RunOptions, follow bool) error {
+	if opts != nil && !strings.Contains(target, "/") {
+		return fmt.Errorf("a dry run takes one repo (owner/repo), not %q", target)
+	}
 	s, err := a.connect(ctx)
 	if err != nil {
 		return err
@@ -60,7 +103,7 @@ func (a *app) runNow(ctx context.Context, target, jobName string, follow bool) e
 		if err != nil {
 			return err
 		}
-		return a.runRepo(ctx, s, job, repo, follow)
+		return a.runRepo(ctx, s, job, repo, opts, follow)
 	}
 	if jobName != "" {
 		return errors.New("--job goes with a repo (owner/repo)")
@@ -86,27 +129,43 @@ func canRun(job operator.Job) error {
 	return nil
 }
 
-func (a *app) runRepo(ctx context.Context, s *session, job operator.Job, repo operator.Repo, follow bool) error {
+func (a *app) runRepo(ctx context.Context, s *session, job operator.Job, repo operator.Repo, opts *operator.RunOptions, follow bool) error {
 	if err := canRun(job); err != nil {
 		return err
 	}
 	if repo.State == operator.StateRunning {
 		return fmt.Errorf("%s is already running: renovate logs %s --follow watches it", repo.Name, repo.Name)
 	}
-	if err := a.send(ctx, s, func(ctx context.Context) error { return s.client.Run(ctx, job, repo.Name) }); err != nil {
+	// The operator makes one run of two requests, and a dry one wins.
+	if repo.QueuedDryRun() {
+		return fmt.Errorf("a dry run of %s is queued, and would swallow this run: try again once it has started", repo.Name)
+	}
+	if opts != nil && repo.State == operator.StateScheduled {
+		return fmt.Errorf("a normal run of %s is queued, and this would turn it into a dry run: try again once it has finished", repo.Name)
+	}
+	if err := a.send(ctx, s, func(ctx context.Context) error { return s.client.Run(ctx, job, repo.Name, opts) }); err != nil {
 		return err
 	}
-	if !follow {
+	if opts == nil && !follow {
 		a.println("queued " + repo.Name + " - renovate logs " + repo.Name + " --follow watches it")
 		return nil
 	}
-	a.watching = true
-	a.note("queued " + repo.Name + ", waiting for it to start (Ctrl-C stops watching, not the run)")
+	what := ""
+	if opts != nil {
+		what = "a dry run of "
+	}
+	if follow {
+		a.watching = true
+		a.note("queued " + what + repo.Name + ", waiting for it to start (Ctrl-C stops watching, not the run)")
+	}
 	if repo.State != operator.StateScheduled {
-		// The operator answers from a cache, which can still hold the run before.
+		// The operator answers from a cache, which can still hold the run
+		// before. Look often, to catch the run while it is queued: only then
+		// does the operator say that it is a dry one.
+		const often = 8
 		before := repo
 		var err error
-		repo, err = a.await(ctx, s, job, repo, settlePolls, func(r operator.Repo) bool { return moved(before, r) })
+		repo, err = a.await(ctx, s, job, repo, a.poll/often, settlePolls*often, func(r operator.Repo) bool { return moved(before, r) })
 		if errors.Is(err, errStillWaiting) {
 			return fmt.Errorf("the operator took the request, but %s isn't in its queue: check renovate status", repo.Name)
 		}
@@ -114,7 +173,14 @@ func (a *app) runRepo(ctx context.Context, s *session, job operator.Job, repo op
 			return err
 		}
 	}
-	return a.follow(ctx, s, job, repo)
+	if opts != nil && !repo.QueuedDryRun() {
+		a.note("warning: couldn't confirm that this is the dry run - if another run started at that moment, the operator dropped the request")
+	}
+	if !follow {
+		a.println("queued " + what + repo.Name + " - the result is only in its log: renovate logs " + repo.Name + " --follow")
+		return nil
+	}
+	return a.follow(ctx, s, job, repo, opts)
 }
 
 // send queues runs. A request that fails without an answer may still have

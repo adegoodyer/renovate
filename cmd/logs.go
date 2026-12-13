@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -59,7 +60,7 @@ func (a *app) logs(ctx context.Context, target, jobName string, follow bool) err
 		return err
 	}
 	if follow && !repo.State.Finished() {
-		return a.follow(ctx, s, job, repo)
+		return a.follow(ctx, s, job, repo, repo.Options)
 	}
 
 	stream, err := s.client.Logs(ctx, job, repo.Name)
@@ -140,13 +141,16 @@ func findRepo(jobs []operator.Job, target, jobName string) (operator.Job, operat
 	return found[0], found[0].Repos[0], nil
 }
 
-// logWriter prints log lines, and remembers whether Renovate said it was
-// done.
+// logWriter prints log lines, and remembers what they say about the run.
 type logWriter struct {
-	out      io.Writer
-	raw      bool
-	style    term.Style
-	finished bool
+	out   io.Writer
+	raw   bool
+	style term.Style
+
+	finished         bool     // Renovate said it was done
+	would            []string // what a dry run left undone
+	baseBranches     []string // the branches it worked on
+	warnings, errors int
 }
 
 func (a *app) logWriter() *logWriter {
@@ -156,6 +160,19 @@ func (a *app) logWriter() *logWriter {
 func (w *logWriter) line(b []byte) error {
 	l := runlog.Parse(b)
 	w.finished = w.finished || l.Finished()
+	if text := l.WouldDo(); text != "" && !slices.Contains(w.would, text) {
+		w.would = append(w.would, text)
+	}
+	for _, b := range l.BaseBranches() {
+		if !slices.Contains(w.baseBranches, b) {
+			w.baseBranches = append(w.baseBranches, b)
+		}
+	}
+	if l.Level >= operator.LevelError {
+		w.errors++
+	} else if l.Level >= operator.LevelWarn {
+		w.warnings++
+	}
 	text := string(b)
 	if !w.raw {
 		text = l.Format(w.style)

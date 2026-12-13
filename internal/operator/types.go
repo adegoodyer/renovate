@@ -45,6 +45,22 @@ type Repo struct {
 	Result         string      `json:"renovateResultStatus"`
 	PRs            *PRActivity `json:"prActivity"`
 	LogIssues      *LogIssues  `json:"logIssues"`
+	// Options are a queued run's. The operator clears them as it starts, and
+	// a dry run leaves Result, PRs and LogIssues as the last normal run's.
+	Options *RunOptions `json:"executionOptions"`
+}
+
+// QueuedDryRun reports whether the repo is waiting for a dry run.
+func (r Repo) QueuedDryRun() bool {
+	return r.State == StateScheduled && r.Options != nil && r.Options.DryRun
+}
+
+// RunOptions change one run.
+type RunOptions struct {
+	DryRun bool `json:"dryRun,omitempty"`
+	// BaseBranch runs against this branch, with the Renovate config on it.
+	// The operator takes it only for a dry run.
+	BaseBranch string `json:"baseBranch,omitempty"`
 }
 
 // PRActivity is what the last normal run did to pull requests.
