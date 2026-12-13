@@ -186,7 +186,8 @@ func TestInterruptedFollow(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 		res := runAgainst(t, ctx, srv.handle, "logs", "acme/web", "-f", "--context", "home")
 		cancel()
-		if res.code != exitInterrupted || strings.Contains(res.errOut, "cancel") || strings.Contains(res.errOut, "cut short") {
+		if res.code != exitInterrupted || !strings.HasSuffix(res.errOut, "stopped watching: the run carries on\n") ||
+			strings.Contains(res.errOut, "context") || strings.Contains(res.errOut, "cut short") {
 			t.Errorf("%s: exit %d, stderr %q", name, res.code, res.errOut)
 		}
 	}

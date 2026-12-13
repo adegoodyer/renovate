@@ -57,6 +57,9 @@ type app struct {
 
 	configPath, kubeContext, namespace string
 	json, noColor                      bool
+
+	// watching is set while following a run, which Ctrl-C doesn't stop.
+	watching bool
 }
 
 // tunnel is what a command needs of an open connection.
@@ -94,6 +97,9 @@ func (a *app) run(ctx context.Context, version string, args []string) int {
 		return exitOK
 	}
 	if ctx.Err() != nil {
+		if a.watching {
+			a.note("stopped watching: the run carries on")
+		}
 		return exitInterrupted
 	}
 	code := exitCannot
@@ -111,7 +117,7 @@ func (a *app) run(ctx context.Context, version string, args []string) int {
 func (a *app) rootCmd(version string) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "renovate",
-		Short: "See what the renovate-operator in your cluster is doing",
+		Short: "See what the renovate-operator in your cluster is doing, and run it",
 		Long: `renovate talks to the renovate-operator in a Kubernetes cluster, through a
 port-forward with your kubeconfig.
 
@@ -131,7 +137,7 @@ the config file.`,
 	pf.StringVar(&a.kubeContext, "context", "", "kube context of the cluster")
 	pf.StringVarP(&a.namespace, "namespace", "n", "", "the operator's namespace (default "+config.DefaultNamespace+")")
 	pf.BoolVar(&a.noColor, "no-color", false, "no colour (also NO_COLOR)")
-	root.AddCommand(a.statusCmd(), a.logsCmd())
+	root.AddCommand(a.statusCmd(), a.logsCmd(), a.runCmd())
 	completeFlag(root, "context", completeContexts)
 	completeFlag(root, "namespace", cobra.NoFileCompletions)
 	return root

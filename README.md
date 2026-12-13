@@ -6,6 +6,7 @@ Command line for the [renovate-operator](https://github.com/mogenius/renovate-op
   - [Install](#install)
   - [Configure](#configure)
   - [Status](#status)
+  - [Run](#run)
   - [Logs](#logs)
   - [Exit Codes](#exit-codes)
   - [Good to Know](#good-to-know)
@@ -54,6 +55,18 @@ renovate status --json
 | `!`  | the last run logged warnings, or an update is waiting for approval                                                 |
 
 - `OPEN PRS` is what the last run left open, including the ones it `CREATED` or `UPDATED`; `MERGED` is what it merged
+
+## Run
+```bash
+renovate run adegoodyer/mrm            # one repo, now
+renovate run adegoodyer/mrm --follow   # and watch its log until it ends
+renovate run mrm --follow              # every repo in the mrm job: a line as each starts and ends
+```
+
+- a normal run, with no confirmation: it opens, updates and merges pull requests as the repo's Renovate config says
+- one repo: refused when it is already running. A job: repos already queued or running are skipped
+- refused when the job is suspended, as the run would sit in the queue
+- only repos the operator already knows - a scheduled run also looks for new ones
 
 ## Logs
 ```bash
