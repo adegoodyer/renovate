@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -80,6 +81,9 @@ contexts:
 	cfg, err := restConfig("home")
 	if err != nil || cfg.Host != "https://home.example" {
 		t.Errorf("got %+v, %v", cfg, err)
+	}
+	if names, err := Contexts(); err != nil || !slices.Equal(names, []string{"home", "work"}) {
+		t.Errorf("contexts: got %v, %v", names, err)
 	}
 	for _, name := range []string{"", "typo"} {
 		if cfg, err := restConfig(name); err == nil {

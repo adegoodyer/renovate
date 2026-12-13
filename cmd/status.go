@@ -33,7 +33,8 @@ status exits 0 even when something needs attention.`,
   renovate status mrm              # every repo in the mrm job, with its PRs
   renovate status adegoodyer/mrm   # one repo
   renovate status --json`,
-		Args: cobra.MaximumNArgs(1),
+		Args:              cobra.MaximumNArgs(1),
+		ValidArgsFunction: cobra.NoFileCompletions,
 		RunE: func(c *cobra.Command, args []string) error {
 			target := ""
 			if len(args) > 0 {
