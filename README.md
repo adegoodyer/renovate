@@ -1,6 +1,6 @@
 # renovate
 
-Command line for the [renovate-operator](https://github.com/mogenius/renovate-operator) (mogenius) in a Kubernetes cluster: see what every repo's last run did and what needs attention, read and follow logs, and start runs or dry runs.
+Command line for the [renovate-operator](https://github.com/mogenius/renovate-operator) (mogenius) in a Kubernetes cluster: see what every repo's last run did and what needs attention, read and follow logs, start, dry-run and cancel runs, pause jobs, and look for new repos.
 
 ```
 $ renovate status
@@ -170,7 +170,9 @@ renovate logs adegoodyer/mrm --follow   # watch a run that is going, or wait for
 renovate logs adegoodyer/mrm --json     # the raw log, one JSON object a line
 ```
 
-- only the latest run: the operator deletes the one before when a new one starts, and the latest when its pod is cleaned up. Its `LOG_STORE_MODE` setting keeps the latest for longer
+- only the latest run: the operator deletes the one before when a new one starts
+- the latest goes with its pod: after `config.jobTTLSecondsAfterFinished` in the operator's Helm values, or sooner if its node is drained or rebooted
+  - `config.logStorage.mode: s3` or `valkey` keeps it outside the pod
 - large nested values show only on warnings and errors, shortened - `--json` has everything
 - Ctrl-C stops watching; the run carries on
 - `--job` picks the job when more than one covers the repo
