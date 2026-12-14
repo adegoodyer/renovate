@@ -21,13 +21,15 @@ there.
 
 Only a running run can be cancelled: the operator has no way to take one out of
 the queue.`,
-		Example:           `  renovate cancel adegoodyer/mrm`,
-		Args:              cobra.ExactArgs(1),
-		ValidArgsFunction: cobra.NoFileCompletions,
-		RunE:              func(c *cobra.Command, args []string) error { return a.cancel(c.Context(), args[0], job) },
+		Example: `  renovate cancel adegoodyer/mrm`,
+		Args:    cobra.ExactArgs(1),
+		ValidArgsFunction: a.completeArgs(1, func(jobs []operator.Job, _ []string) []string {
+			return pickRepos(jobs, job, func(r operator.Repo) bool { return r.State == operator.StateRunning })
+		}),
+		RunE: func(c *cobra.Command, args []string) error { return a.cancel(c.Context(), args[0], job) },
 	}
 	c.Flags().StringVar(&job, "job", "", "the job, when more than one covers the repo")
-	completeFlag(c, "job", cobra.NoFileCompletions)
+	completeFlag(c, "job", a.completeNames(pickJobsCovering))
 	return c
 }
 

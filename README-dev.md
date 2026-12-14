@@ -47,7 +47,7 @@ task release:next               # what Monday's release would ship
 ```
 
 ## Releasing
-- automatic: Mondays 08:00 UTC ([release.yml](.github/workflows/release.yml)), if master has `[Unreleased]` notes, newer Go modules or a newer Go since the last tag
+- automatic: every Monday, due 08:00 UTC but GitHub can start it many hours late ([release.yml](.github/workflows/release.yml)), if master has `[Unreleased]` notes, newer Go modules or a newer Go since the last tag
 - [release.py](.github/scripts/release.py) picks the version, dates the CHANGELOG section, commits and tags; the workflow pushes both and publishes the four archives
   - Added, Changed, Deprecated or Removed notes -> minor; anything else -> patch
 - by hand, from the Actions tab: an early release, a dry run, or a chosen version
@@ -73,3 +73,4 @@ task release:next               # what Monday's release would ship
 4. ✅ `run <owner/repo> --dry-run [--branch <name>]`
 5. ✅ `discover <job>`
 6. ✅ `cancel <owner/repo>`, `suspend` and `resume <job>... | --all`
+7. ✅ Tab completion of job and repo names

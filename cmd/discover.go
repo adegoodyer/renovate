@@ -27,10 +27,12 @@ job's other repos don't run.
 
 It exits 1 if the discovery fails. Ctrl-C stops watching; the discovery carries
 on.`,
-		Example:           `  renovate discover mrm`,
-		Args:              cobra.ExactArgs(1),
-		ValidArgsFunction: cobra.NoFileCompletions,
-		RunE:              func(c *cobra.Command, args []string) error { return a.discover(c.Context(), args[0]) },
+		Example: `  renovate discover mrm`,
+		Args:    cobra.ExactArgs(1),
+		ValidArgsFunction: a.completeArgs(1, func(jobs []operator.Job, _ []string) []string {
+			return pickJobs(jobs, nil)
+		}),
+		RunE: func(c *cobra.Command, args []string) error { return a.discover(c.Context(), args[0]) },
 	}
 }
 

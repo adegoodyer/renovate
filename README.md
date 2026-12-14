@@ -52,12 +52,16 @@ Check it worked:
 renovate --version
 ```
 
-Tab completion, with your kube contexts after `--context` (bash; `renovate completion --help` for others):
+Tab completion of commands, jobs, repos and kube contexts (bash; `renovate completion --help` for others):
 
 ```bash
 mkdir -p ~/.local/share/bash-completion/completions
 renovate completion bash > ~/.local/share/bash-completion/completions/renovate
 ```
+
+- job and repo names come from the operator, so they need `context` in the config file, or `--context` earlier on the line
+- only what makes sense: `cancel` suggests running repos, `suspend` and `resume` the jobs they would change
+- no suggestions when the operator doesn't answer within 2 seconds
 
 ## Configure
 `~/.config/renovate/config.yaml`:

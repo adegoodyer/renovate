@@ -44,7 +44,15 @@ The operator has to allow it: authorization.suspendFromUI in its Helm values.`,
 
 func (a *app) setSuspendCmd(suspend bool, c *cobra.Command) *cobra.Command {
 	var all bool
-	c.ValidArgsFunction = cobra.NoFileCompletions
+	names := a.completeNames(func(jobs []operator.Job, args []string) []string {
+		return pickJobs(jobs, func(j operator.Job) bool { return j.Suspended != suspend && !slices.Contains(args, j.Name) })
+	})
+	c.ValidArgsFunction = func(c *cobra.Command, args []string, typed string) ([]string, cobra.ShellCompDirective) {
+		if all {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		return names(c, args, typed)
+	}
 	c.Args = func(_ *cobra.Command, args []string) error {
 		if all == (len(args) > 0) {
 			return errors.New("name one or more jobs, or use --all for every job")

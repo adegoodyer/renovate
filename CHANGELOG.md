@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `renovate discover <job>`: look for a job's repos now, without waiting for its next scheduled run. New ones get their first run straight away.
 - `renovate cancel <owner/repo>`: stop a repo's running run.
 - `renovate suspend` and `renovate resume`: stop jobs from starting runs, and let them again. Name jobs, or use `--all`. The operator has to allow it, with `authorization.suspendFromUI` in its Helm values.
+- Tab completion of job and repo names, from the operator.
 
 ## [0.1.1] - 2026-12-13
 
