@@ -6,7 +6,6 @@
   - [Tasks](#tasks)
   - [Releasing](#releasing)
   - [Dependencies](#dependencies)
-  - [Roadmap](#roadmap)
 
 ## Layout
 ```
@@ -14,7 +13,7 @@ main.go               build info from ldflags -> cmd
 cmd/                  cobra commands; root.go connects, status.go builds the report and prints it,
                       run.go queues runs, cancel.go stops one, suspend.go suspends and resumes jobs,
                       discover.go looks for a job's repos, logs.go prints a log, follow.go waits for a
-                      run and reports how it ended
+                      run and reports how it ended, complete.go suggests names on Tab
 internal/
   config/             YAML config (strict, only read)
   kube/               kubeconfig context -> ready pod -> port-forward on 127.0.0.1
@@ -22,6 +21,7 @@ internal/
   attention/          what needs attention, and when a job was last due
   runlog/             Renovate's JSON log lines -> readable ones
   term/               colour, table, ages, cleaning text from elsewhere
+tools/                go.mod of its own that pins govulncheck
 ```
 
 ## Rules
@@ -65,12 +65,3 @@ task release:next               # what Monday's release would ship
 - **vulnerabilities** ([vulnerabilities.yml](.github/workflows/vulnerabilities.yml)): every PR and every Friday; fails only on ones the code can reach
   - Renovate skips indirect modules, so update those by hand: `go get <module>@<fixed version> && go mod tidy`, and a Security line in the CHANGELOG
   - a failed scan stops Renovate merging, but not a release. If the fixes come in separate PRs each fails on the other's: merge them by hand
-
-## Roadmap
-1. ✅ connection, config, `status`
-2. ✅ `logs <owner/repo> [--follow]` - latest run only
-3. ✅ `run <job | owner/repo> [--follow]`
-4. ✅ `run <owner/repo> --dry-run [--branch <name>]`
-5. ✅ `discover <job>`
-6. ✅ `cancel <owner/repo>`, `suspend` and `resume <job>... | --all`
-7. ✅ Tab completion of job and repo names
