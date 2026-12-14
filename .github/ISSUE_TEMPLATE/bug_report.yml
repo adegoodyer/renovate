@@ -1,0 +1,41 @@
+name: Bug report
+description: Something in the CLI doesn't work as expected
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: CLI version
+      description: Output of `renovate --version`
+    validations:
+      required: true
+  - type: input
+    id: operator
+    attributes:
+      label: Operator version
+      description: "`operatorVersion` in the output of `renovate status --json`"
+      placeholder: e.g. 7.2.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: e.g. macOS 16, Ubuntu 26.04, Windows 11 (WSL)
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and output
+      description: The command you ran and its full output. Remove tokens, cluster names and private repository names.
+      render: console
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What you expected, and what the operator's UI shows if relevant
+    validations:
+      required: true

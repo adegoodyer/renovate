@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest a new command, flag or behaviour
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: The task you're trying to do, and why the current commands don't cover it
+    validations:
+      required: true
+  - type: input
+    id: operator
+    attributes:
+      label: How the operator does it
+      description: If you know it, the part of the operator's UI or API it would use
