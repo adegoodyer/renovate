@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/adegoodyer/renovate/security/advisories/new
+    about: Report vulnerabilities privately, not as a public issue
+  - name: Problems with the operator itself
+    url: https://github.com/mogenius/renovate-operator/issues
+    about: This repo is only the command line for it

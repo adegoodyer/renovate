@@ -2,6 +2,14 @@
 
 Command line for the [renovate-operator](https://github.com/mogenius/renovate-operator) (mogenius) in a Kubernetes cluster: see what every repo's last run did and what needs attention, read and follow logs, start, dry-run and cancel runs, pause jobs, and look for new repos.
 
+[![CI](https://github.com/adegoodyer/renovate/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/adegoodyer/renovate/actions/workflows/ci.yml)
+[![Vulnerabilities](https://github.com/adegoodyer/renovate/actions/workflows/vulnerabilities.yml/badge.svg?branch=master)](https://github.com/adegoodyer/renovate/actions/workflows/vulnerabilities.yml)
+[![Release](https://img.shields.io/github/v/release/adegoodyer/renovate)](https://github.com/adegoodyer/renovate/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/adegoodyer/renovate/total)](https://github.com/adegoodyer/renovate/releases)
+[![Go version](https://img.shields.io/github/go-mod/go-version/adegoodyer/renovate)](go.mod)
+[![Go Reference](https://pkg.go.dev/badge/github.com/adegoodyer/renovate.svg)](https://pkg.go.dev/github.com/adegoodyer/renovate)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 ```
 $ renovate status
    REPO        JOB    LAST RUN        TOOK    NEXT    OPEN PRS  MERGED  CREATED  UPDATED
@@ -29,6 +37,8 @@ Needs attention
   - [Logs](#logs)
   - [Exit Codes](#exit-codes)
   - [Good to Know](#good-to-know)
+  - [Contributing](#contributing)
+  - [License](#license)
 
 > Not Renovate's own CLI. Its npm package also installs a command called `renovate`.
 
@@ -190,3 +200,10 @@ renovate logs adegoodyer/mrm --json     # the raw log, one JSON object a line
 - a run counts as missed 15 minutes after it was due with nothing happening. A job resumed after a suspension can show as missed until its next run
 - the operator's API has no reference docs, so an operator upgrade can break this CLI: it stops with an error rather than guess
 - operators with their own login (OIDC, GitHub) aren't supported
+
+## Contributing
+- bug reports and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md), and [README-dev.md](README-dev.md) for how it is built
+- report a security vulnerability privately, as [SECURITY.md](SECURITY.md) says, not in a public issue
+
+## License
+[MIT](LICENSE)
