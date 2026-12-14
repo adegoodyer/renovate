@@ -39,8 +39,14 @@ for new ones.`,
   renovate run adegoodyer/mrm --follow   # and watch its log
   renovate run mrm --follow              # every repo in the mrm job
   renovate run adegoodyer/mrm --dry-run --branch new-config --follow`,
-		Args:              cobra.ExactArgs(1),
-		ValidArgsFunction: cobra.NoFileCompletions,
+		Args: cobra.ExactArgs(1),
+		ValidArgsFunction: a.completeArgs(1, func(jobs []operator.Job, _ []string) []string {
+			names := pickRepos(jobs, job, nil)
+			if !dryRun && job == "" { // both take a repo
+				names = append(names, pickJobs(jobs, nil)...)
+			}
+			return names
+		}),
 		RunE: func(c *cobra.Command, args []string) error {
 			var opts *operator.RunOptions
 			if branch != "" && !dryRun {
@@ -59,7 +65,7 @@ for new ones.`,
 	c.Flags().StringVar(&job, "job", "", "the job, when more than one covers the repo")
 	c.Flags().BoolVar(&dryRun, "dry-run", false, "only log what Renovate would do (one repo)")
 	c.Flags().StringVar(&branch, "branch", "", "with --dry-run: use this branch and the Renovate config on it")
-	completeFlag(c, "job", cobra.NoFileCompletions)
+	completeFlag(c, "job", a.completeNames(pickJobsCovering))
 	completeFlag(c, "branch", cobra.NoFileCompletions)
 	return c
 }

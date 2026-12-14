@@ -32,15 +32,17 @@ carries on.`,
 		Example: `  renovate logs adegoodyer/mrm
   renovate logs adegoodyer/mrm --follow
   renovate logs adegoodyer/mrm --json | jq 'select(.level >= 40)'`,
-		Args:              cobra.ExactArgs(1),
-		ValidArgsFunction: cobra.NoFileCompletions,
+		Args: cobra.ExactArgs(1),
+		ValidArgsFunction: a.completeArgs(1, func(jobs []operator.Job, _ []string) []string {
+			return pickRepos(jobs, job, nil)
+		}),
 		RunE: func(c *cobra.Command, args []string) error {
 			return a.logs(c.Context(), args[0], job, follow)
 		},
 	}
 	c.Flags().BoolVarP(&follow, "follow", "f", false, "watch the run until it ends")
 	c.Flags().StringVar(&job, "job", "", "the job, when more than one covers the repo")
-	completeFlag(c, "job", cobra.NoFileCompletions)
+	completeFlag(c, "job", a.completeNames(pickJobsCovering))
 	c.Flags().BoolVar(&a.json, "json", false, "the raw log, one JSON object a line")
 	return c
 }
