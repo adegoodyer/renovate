@@ -315,7 +315,22 @@ func (a *app) printReport(rep report, detail bool) {
 	if len(unchecked) > 0 {
 		a.println(style.Dim("Can't tell whether these jobs missed a run, as their schedule reads differently here: " + strings.Join(unchecked, ", ")))
 	}
-	a.println(summary(style, rows))
+	text := summary(style, rows)
+	if n := openPRs(rows); n > 0 && !detail {
+		text += style.Dim(" · " + plural(n, "open PR") + ": renovate pr")
+	}
+	a.println(text)
+}
+
+// openPRs adds up the OPEN PRS column.
+func openPRs(rows []repoRow) int {
+	n := 0
+	for _, r := range rows {
+		if r.repo != nil && r.repo.PRs != nil {
+			n += r.repo.PRs.Created + r.repo.PRs.Updated + r.repo.PRs.Unchanged
+		}
+	}
+	return n
 }
 
 // findingRows lists every finding, serious ones first. A job's own findings
