@@ -7,11 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
 ### Added
 - `renovate pr [job | owner/repo]`: every repo's open pull requests in one list, with what needs you first: updates waiting for approval on the dependency dashboard, then created, updated and unchanged. A footer says how old each repo's list is. `--state open|merged|waiting|all`, and `--json` for scripts.
 
 ### Changed
 - `renovate status`: each pull request line starts with its number, which is a link to the PR in terminals that support links. Without a job or repo, the last line says how many pull requests are open and points to `renovate pr`.
+- Dependency updates: `golang.org/x/term` v0.48.0 to v0.49.0, and 1 indirect module.
 
 ## [0.2.0] - 2026-12-15
 
