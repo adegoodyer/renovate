@@ -114,7 +114,7 @@ Needs attention
   !  acme/shop  13 warnings: Error obtaining docker token; Package lookup failures
   !  acme/shop  2 updates waiting for approval
 
-4 repos, 2 needing attention
+4 repos, 2 needing attention · 1 open PR: renovate pr
 `
 	if res.out != want {
 		t.Errorf("got:\n%s\nwant:\n%s", res.out, want)
