@@ -114,7 +114,7 @@ Needs attention
   !  acme/shop  13 warnings: Error obtaining docker token; Package lookup failures
   !  acme/shop  2 updates waiting for approval
 
-4 repos, 2 needing attention · 1 open PR: renovate pr
+4 repos, 2 needing attention
 `
 	if res.out != want {
 		t.Errorf("got:\n%s\nwant:\n%s", res.out, want)
@@ -132,12 +132,15 @@ func TestHeldBackUpdatesAreNotOpenPRs(t *testing.T) {
 	want := `   REPO       JOB   LAST RUN  TOOK  NEXT    OPEN PRS  MERGED  CREATED  UPDATED
 ✓  acme/shop  apps  1m ago    9s    in 16h         2       -        1        -
 
-Pull requests for acme/shop (as of 1m ago)
+Pull requests for acme/shop
   #7  created    Update Go       https://github.com/acme/shop/pull/7
   #5  unchanged  Update chart    https://github.com/acme/shop/pull/5
       waiting    Update modules  renovate/go-modules
 
-1 repo, all fine
+As of each repo's last run
+  acme/shop  1m ago
+
+2 open pull requests in 1 repo
 `
 	if res.out != want {
 		t.Errorf("got:\n%s\nwant:\n%s", res.out, want)
@@ -150,6 +153,23 @@ Pull requests for acme/shop (as of 1m ago)
 	}
 	if prs := rep.Jobs[0].Repos[0].PRs; prs.Unchanged != 1 || prs.Waiting != 1 || prs.List[2].Action != "waiting" {
 		t.Errorf("got %+v", prs)
+	}
+}
+
+func TestPRFooterSaysWhenAListIsFromTheRunBefore(t *testing.T) {
+	jobs := `[{"name":"apps","namespace":"renovate-operator","cronExpression":"0 6 * * *","nextSchedule":"2026-12-14T06:00:00Z","platform":"github","projects":[
+		{"name":"acme/shop","lastTransition":"2026-12-13T13:40:00Z","status":"running",
+		 "prActivity":{"unchanged":1,"needsApproval":1,"prs":[
+			{"branch":"renovate/chart-10.x","number":5,"title":"Update chart","action":"unchanged"},
+			{"branch":"renovate/pg-19.x","title":"Update postgres","action":"needs-approval"}]}}]}]`
+	res := run(t, "7.2.0", jobs, "status", "apps", "--context", "home")
+	want := `As of each repo's last run
+  acme/shop  running for 1m  listed from the run before
+
+1 open pull request, 1 update waiting for approval in 1 repo · 1 repo, 1 needing attention
+`
+	if !strings.HasSuffix(res.out, want) {
+		t.Errorf("got:\n%s\nwant it to end:\n%s", res.out, want)
 	}
 }
 
@@ -213,8 +233,8 @@ func TestStatusTargets(t *testing.T) {
 		notWant []string
 	}{
 		{"infra", []string{"acme/infra", "acme/web"}, []string{"acme/shop"}},
-		{"acme/web", []string{"apps", "infra", "2 repos"}, []string{"acme/shop", "acme/infra"}},
-		{"acme/shop", []string{"https://github.com/acme/shop/pull/476", "as of 29m ago", "1 repo,"}, []string{"acme/web"}},
+		{"acme/web", []string{"apps", "infra", "No open pull requests · 2 repos, 1 needing attention"}, []string{"acme/shop", "acme/infra"}},
+		{"acme/shop", []string{"https://github.com/acme/shop/pull/476", "As of each repo's last run\n  acme/shop  29m ago", "1 open pull request in 1 repo · 1 repo, 1 needing attention"}, []string{"acme/web"}},
 	} {
 		res := run(t, "7.2.0", fixture(t), "status", tc.target, "--context", "home")
 		if res.code != 0 {

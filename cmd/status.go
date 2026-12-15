@@ -302,7 +302,7 @@ func (a *app) printReport(rep report, detail bool) {
 	if detail {
 		for _, r := range rows {
 			if r.repo != nil {
-				a.printPRs(style, *r.repo, rep.now)
+				a.printPRs(style, *r.repo)
 			}
 		}
 	}
@@ -315,22 +315,72 @@ func (a *app) printReport(rep report, detail bool) {
 	if len(unchecked) > 0 {
 		a.println(style.Dim("Can't tell whether these jobs missed a run, as their schedule reads differently here: " + strings.Join(unchecked, ", ")))
 	}
-	text := summary(style, rows)
-	if n := openPRs(rows); n > 0 && !detail {
-		text += style.Dim(" · " + plural(n, "open PR") + ": renovate pr")
+	if detail {
+		a.printPRFooter(style, rows, rep.now)
+		return
+	}
+	a.println(summary(style, rows))
+}
+
+// printPRFooter ends status for a job or repo: how old each repo's pull
+// requests are, and how many are open.
+func (a *app) printPRFooter(style term.Style, rows []repoRow, now time.Time) {
+	var ages [][]string
+	prs, approval := 0, 0
+	repos := map[string]bool{}
+	for _, r := range rows {
+		if r.repo == nil || r.repo.PRs == nil || len(r.repo.PRs.List) == 0 {
+			continue
+		}
+		note := ""
+		switch {
+		case !r.repo.State.Finished():
+			note = "listed from the run before"
+		case r.job.Suspended:
+			note = "job suspended"
+		}
+		ages = append(ages, []string{"  " + term.Clean(r.repo.Name), lastRun(*r.repo, now), note})
+		for _, p := range r.repo.PRs.List {
+			switch {
+			case p.Action == "needs-approval":
+				approval++
+			case p.Number > 0 && p.Action != "merged" && p.Action != "waiting":
+				prs++
+			default:
+				continue
+			}
+			repos[r.repo.Name] = true
+		}
+	}
+	if len(ages) > 0 {
+		a.println(style.Dim("As of each repo's last run"))
+		term.Table(a.out, ages, func(_, _ int, cell string) string { return style.Dim(cell) })
+		a.println()
+	}
+	text := openSummary(prs, approval, len(repos))
+	if slices.ContainsFunc(rows, func(r repoRow) bool { return len(r.findings()) > 0 }) {
+		text += " · " + summary(style, rows)
 	}
 	a.println(text)
 }
 
-// openPRs adds up the OPEN PRS column.
-func openPRs(rows []repoRow) int {
-	n := 0
-	for _, r := range rows {
-		if r.repo != nil && r.repo.PRs != nil {
-			n += r.repo.PRs.Created + r.repo.PRs.Updated + r.repo.PRs.Unchanged
-		}
+// openSummary is the last line for a job or repo.
+func openSummary(prs, approval, repos int) string {
+	parts := slices.DeleteFunc([]string{
+		counted(prs, "open pull request", ""), counted(approval, "update", " waiting for approval"),
+	}, func(p string) bool { return p == "" })
+	if len(parts) == 0 {
+		return "No open pull requests"
 	}
-	return n
+	return strings.Join(parts, ", ") + " in " + plural(repos, "repo")
+}
+
+// counted is n nouns and what follows, or nothing when n is 0.
+func counted(n int, noun, rest string) string {
+	if n == 0 {
+		return ""
+	}
+	return plural(n, noun) + rest
 }
 
 // findingRows lists every finding, serious ones first. A job's own findings
@@ -415,16 +465,11 @@ func hasSerious(list []attention.Finding) bool {
 	return slices.ContainsFunc(list, func(f attention.Finding) bool { return f.Severity == attention.Serious })
 }
 
-func (a *app) printPRs(style term.Style, r repoReport, now time.Time) {
+func (a *app) printPRs(style term.Style, r repoReport) {
 	if r.PRs == nil || len(r.PRs.List) == 0 {
 		return
 	}
-	// While a run is queued or going, since is that run's, not the last one's.
-	when := "as of the last finished run"
-	if r.State.Finished() && r.Since != nil {
-		when = "as of " + term.Age(now.Sub(*r.Since)) + " ago"
-	}
-	a.println(style.Bold("Pull requests for "+r.Name) + style.Dim(" ("+when+")"))
+	a.println(style.Bold("Pull requests for " + term.Clean(r.Name)))
 	var rows [][]string
 	var urls []string
 	for _, p := range r.PRs.List {

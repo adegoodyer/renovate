@@ -1,6 +1,6 @@
 # renovate
 
-Command line for the [renovate-operator](https://github.com/mogenius/renovate-operator) (mogenius) in a Kubernetes cluster: see what every repo's last run did and what needs attention, list the pull requests it left open, read and follow logs, start, dry-run and cancel runs, pause jobs, and look for new repos.
+Command line for the [renovate-operator](https://github.com/mogenius/renovate-operator) (mogenius) in a Kubernetes cluster: see what every repo's last run did and what needs attention and the pull requests it left open, read and follow logs, start, dry-run and cancel runs, pause jobs, and look for new repos.
 
 [![CI](https://github.com/adegoodyer/renovate/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/adegoodyer/renovate/actions/workflows/ci.yml)
 [![Vulnerabilities](https://github.com/adegoodyer/renovate/actions/workflows/vulnerabilities.yml/badge.svg?branch=master)](https://github.com/adegoodyer/renovate/actions/workflows/vulnerabilities.yml)
@@ -22,14 +22,13 @@ Needs attention
   ✗  acme/infra  the last run failed
   !  acme/web    2 updates waiting for approval
 
-4 repos, 2 needing attention · 7 open PRs: renovate pr
+4 repos, 2 needing attention
 ```
 
 - [renovate](#renovate)
   - [Install](#install)
   - [Configure](#configure)
   - [Status](#status)
-  - [Pull Requests](#pull-requests)
   - [Run](#run)
     - [Dry Run](#dry-run)
   - [Cancel](#cancel)
@@ -102,14 +101,17 @@ $ renovate status acme/api
    REPO      JOB   LAST RUN  TOOK    NEXT    OPEN PRS  MERGED  CREATED  UPDATED
 ✓  acme/api  apps  33m ago   1m 48s  in 19m         2       2        1        -
 
-Pull requests for acme/api (as of 33m ago)
+Pull requests for acme/api
   #211  merged     Update module golang.org/x/crypto to v0.55.0     https://github.com/acme/api/pull/211
   #212  merged     Update module github.com/spf13/cobra to v1.11.0  https://github.com/acme/api/pull/212
   #214  created    Update dependency go to v1.27.5                  https://github.com/acme/api/pull/214
   #198  unchanged  Update postgres Docker tag to v19                https://github.com/acme/api/pull/198
         waiting    Update Node.js to v26                            renovate/node-26.x
 
-1 repo, all fine
+As of each repo's last run
+  acme/api  33m ago
+
+2 open pull requests in 1 repo
 ```
 
 | Mark | Needs attention                                                                                                    |
@@ -119,35 +121,8 @@ Pull requests for acme/api (as of 33m ago)
 
 - `OPEN PRS` is what the last run left open, including the ones it `CREATED` or `UPDATED`; `MERGED` is what it merged
 - an update Renovate is holding back, usually by its limit on new PRs an hour, isn't counted: name the job or repo to see it as `waiting`
-
-## Pull Requests
-```bash
-renovate pr                  # every repo's open PRs, in one list
-renovate pr mrm              # no slash = a job
-renovate pr adegoodyer/mrm   # slash = one repo
-renovate pr --state all      # open, merged, waiting or all
-renovate pr --json | jq -r '.[].url'
-```
-
-```
-$ renovate pr
-      acme/web   needs-approval  Update postgres Docker tag to v19  renovate/postgres-19.x
-#214  acme/api   created         Update dependency go to v1.27.5    https://github.com/acme/api/pull/214
-#87   acme/shop  updated         Update chart to v10                https://github.com/acme/shop/pull/87
-#198  acme/api   unchanged       Update module golang.org/x/net     https://github.com/acme/api/pull/198
-
-As of each repo's last run
-  acme/api   33m ago
-  acme/shop  running for 1m  listed from the run before
-  acme/web   29m ago
-
-3 open pull requests, 1 update waiting for approval in 3 repos
-```
-
-- what needs you first: updates waiting for approval on the dependency dashboard, then `created`, `updated` and `unchanged`
-- an update waiting for approval has no PR until you approve it, so it shows its branch
 - each `#123` is a link to the PR in terminals that support it, and the URL works with `gh pr view` or `gh pr merge`
-- the footer says how old each repo's list is - a PR merged since then is still listed
+- the footer says how old each repo's list is - a PR merged since then is still listed; if anything needs attention, the last line says so too
 
 ## Run
 ```bash
