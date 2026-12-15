@@ -411,15 +411,25 @@ func (a *app) printPRs(style term.Style, r repoReport, now time.Time) {
 	}
 	a.println(style.Bold("Pull requests for "+r.Name) + style.Dim(" ("+when+")"))
 	var rows [][]string
+	var urls []string
 	for _, p := range r.PRs.List {
 		where := p.URL
 		if where == "" {
 			where = term.Clean(p.Branch)
 		}
-		rows = append(rows, []string{"  " + term.Clean(p.Action), term.Clean(p.Title), where})
+		num := ""
+		if p.Number > 0 {
+			num = "#" + strconv.Itoa(p.Number)
+		}
+		rows = append(rows, []string{"  " + num, term.Clean(p.Action), term.Clean(p.Title), where})
+		urls = append(urls, p.URL)
 	}
-	term.Table(a.out, rows, func(_, col int, cell string) string {
+	term.Table(a.out, rows, func(row, col int, cell string) string {
 		if col == 0 {
+			num := strings.TrimLeft(cell, " ")
+			return cell[:len(cell)-len(num)] + style.Link(term.Clean(urls[row]), num)
+		}
+		if col == 1 {
 			return colourAction(style, strings.TrimSpace(cell), cell)
 		}
 		return cell

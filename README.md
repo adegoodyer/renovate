@@ -102,11 +102,11 @@ $ renovate status acme/api
 ✓  acme/api  apps  33m ago   1m 48s  in 19m         2       2        1        -
 
 Pull requests for acme/api (as of 33m ago)
-  merged     Update module golang.org/x/crypto to v0.55.0     https://github.com/acme/api/pull/211
-  merged     Update module github.com/spf13/cobra to v1.11.0  https://github.com/acme/api/pull/212
-  created    Update dependency go to v1.27.5                  https://github.com/acme/api/pull/214
-  unchanged  Update postgres Docker tag to v19                https://github.com/acme/api/pull/198
-  waiting    Update Node.js to v26                            renovate/node-26.x
+  #211  merged     Update module golang.org/x/crypto to v0.55.0     https://github.com/acme/api/pull/211
+  #212  merged     Update module github.com/spf13/cobra to v1.11.0  https://github.com/acme/api/pull/212
+  #214  created    Update dependency go to v1.27.5                  https://github.com/acme/api/pull/214
+  #198  unchanged  Update postgres Docker tag to v19                https://github.com/acme/api/pull/198
+        waiting    Update Node.js to v26                            renovate/node-26.x
 
 1 repo, all fine
 ```
