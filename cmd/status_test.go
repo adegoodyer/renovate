@@ -133,9 +133,9 @@ func TestHeldBackUpdatesAreNotOpenPRs(t *testing.T) {
 ✓  acme/shop  apps  1m ago    9s    in 16h         2       -        1        -
 
 Pull requests for acme/shop (as of 1m ago)
-  created    Update Go       https://github.com/acme/shop/pull/7
-  unchanged  Update chart    https://github.com/acme/shop/pull/5
-  waiting    Update modules  renovate/go-modules
+  #7  created    Update Go       https://github.com/acme/shop/pull/7
+  #5  unchanged  Update chart    https://github.com/acme/shop/pull/5
+      waiting    Update modules  renovate/go-modules
 
 1 repo, all fine
 `
