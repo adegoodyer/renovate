@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-15
+
 ### Changed
 - `renovate status <job | owner/repo>`: ends like `renovate pr` did, with how old each repo's pull requests are and how many are open, instead of "1 repo, all fine". If anything needs attention, the last line still says so. The pull request headings no longer say how old they are, as the footer does.
 - `renovate status`: the last line no longer points to `renovate pr`.
