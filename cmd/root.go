@@ -154,9 +154,6 @@ func (a *app) target() (kube.Target, error) {
 	if a.kubeContext != "" {
 		c.Context = a.kubeContext
 	}
-	if a.namespace != "" {
-		c.Namespace = a.namespace
-	}
 	if c.Context == "" {
 		path := a.configPath
 		if path == "" {
@@ -164,7 +161,11 @@ func (a *app) target() (kube.Target, error) {
 		}
 		return kube.Target{}, fmt.Errorf("which cluster? Use --context <name>, or put this in %s:\n\n  context: <name>\n\n(kubectl config get-contexts lists them)", path)
 	}
-	return kube.Target{Context: c.Context, Namespace: c.Namespace, Service: c.Service}, nil
+	namespace, service := c.For(c.Context)
+	if a.namespace != "" {
+		namespace = a.namespace
+	}
+	return kube.Target{Context: c.Context, Namespace: namespace, Service: service}, nil
 }
 
 // note tells the user something on stderr, where it can't get into piped

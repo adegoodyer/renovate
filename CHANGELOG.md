@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `clusters` in the config file: a context's own `namespace` or `service`, used whenever that context is, from the file or `--context`.
+
+### Changed
+- The operator's service no longer has to be configured when the Helm release isn't called `renovate-operator`: without `service`, renovate looks for the chart's default name, else the one service in the namespace with `renovate-operator` in its name and a port named `http`. Needs permission to list services, not only get them.
+
 ## [0.4.0] - 2026-12-15
 
 ### Changed
