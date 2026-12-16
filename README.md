@@ -77,13 +77,19 @@ renovate completion bash > ~/.local/share/bash-completion/completions/renovate
 `~/.config/renovate/config.yaml`:
 
 ```yaml
-context: my-cluster                             # or --context
-namespace: renovate-operator                    # the default, or -n
-service: renovate-operator-renovate-operator    # the default: <helm release>-renovate-operator
+context: my-cluster              # the default cluster, or --context
+namespace: renovate-operator     # the default, or -n
+clusters:                        # only what differs in one context
+  other-cluster:
+    namespace: renovate
+    service: deps                # only if fullnameOverride renamed it
 ```
 
 - the kubeconfig's current context is never used
-- needs permission to get services, list pods and port-forward in that namespace
+- the operator's service is found, not configured: the chart's default name (`renovate-operator-renovate-operator`), else the one service with `renovate-operator` in its name and a port named `http`
+  - set `service` only when that finds none or more than one - the error says so
+- `--context` picks up that context's `clusters` entry; `-n` beats both
+- needs permission to get and list services, list pods and port-forward in that namespace
 - operator 7.x; other versions get a warning
 
 ## Status

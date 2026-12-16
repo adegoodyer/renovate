@@ -323,6 +323,26 @@ func TestFlagsOverrideConfig(t *testing.T) {
 	}
 }
 
+func TestClusterSettingsFollowTheContext(t *testing.T) {
+	path := t.TempDir() + "/c.yaml"
+	if err := os.WriteFile(path, []byte("context: home\nclusters:\n  away:\n    namespace: two\n    service: op\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		args []string
+		want kube.Target
+	}{
+		{nil, kube.Target{Context: "home", Namespace: "renovate-operator"}},
+		{[]string{"--context", "away"}, kube.Target{Context: "away", Namespace: "two", Service: "op"}},
+		{[]string{"--context", "away", "-n", "three"}, kube.Target{Context: "away", Namespace: "three", Service: "op"}},
+	} {
+		res := run(t, "7.2.0", "[]", append([]string{"status", "-c", path}, tc.args...)...)
+		if res.target != tc.want {
+			t.Errorf("%v: got %+v, want %+v", tc.args, res.target, tc.want)
+		}
+	}
+}
+
 func TestOtherOperatorVersionWarns(t *testing.T) {
 	res := run(t, "8.0.0", fixture(t), "status", "--context", "home")
 	if res.code != 0 || !strings.Contains(res.errOut, "the operator is 8.0.0") || !strings.Contains(res.out, "acme/shop") {

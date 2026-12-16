@@ -98,23 +98,75 @@ func Contexts() ([]string, error) {
 	return slices.Sorted(maps.Keys(raw.Contexts)), nil
 }
 
+// The chart names its service <release>-renovate-operator, or just the release
+// name when that already holds the chart's name: only fullnameOverride makes it
+// something else.
+const (
+	chartName    = "renovate-operator"
+	chartService = chartName + "-" + chartName
+)
+
+// findService returns the named service or, with no name, the operator's: the
+// chart's default name if it is there, else the namespace's one service with
+// the chart's name in its own and a port named http. A port named http alone is
+// too common to go by.
+func findService(ctx context.Context, clients kubernetes.Interface, t Target) (*corev1.Service, error) {
+	if t.Service != "" {
+		svc, err := clients.CoreV1().Services(t.Namespace).Get(ctx, t.Service, metav1.GetOptions{})
+		if apierrors.IsNotFound(err) {
+			return nil, fmt.Errorf("no service %s in namespace %s of %s - check service in the config, or leave it out to find the operator's",
+				t.Service, t.Namespace, t.Context)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("finding the operator in %s: %w", t.Context, err)
+		}
+		return svc, nil
+	}
+	list, err := clients.CoreV1().Services(t.Namespace).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("finding the operator in %s: %w", t.Context, err)
+	}
+	var found []*corev1.Service
+	for i := range list.Items {
+		svc := &list.Items[i]
+		if svc.Name == chartService {
+			return svc, nil
+		}
+		if strings.Contains(svc.Name, chartName) && len(svc.Spec.Selector) > 0 && slices.ContainsFunc(svc.Spec.Ports, isHTTP) {
+			found = append(found, svc)
+		}
+	}
+	switch len(found) {
+	case 1:
+		return found[0], nil
+	case 0:
+		return nil, fmt.Errorf("no operator in namespace %s of %s: no service there is named like the chart's (%s) with a port named http - use -n, or set them for this context in the config:\n\n  clusters:\n    %s:\n      namespace: <name>\n      service: <name>",
+			t.Namespace, t.Context, chartName, t.Context)
+	}
+	names := make([]string, len(found))
+	for i, svc := range found {
+		names[i] = svc.Name
+	}
+	slices.Sort(names)
+	return nil, fmt.Errorf("namespace %s of %s has more than one service that could be the operator's (%s) - name it for this context in the config:\n\n  clusters:\n    %s:\n      service: <name>",
+		t.Namespace, t.Context, strings.Join(names, ", "), t.Context)
+}
+
+func isHTTP(p corev1.ServicePort) bool { return p.Name == "http" }
+
 // findPod resolves the service to a ready pod and the container port behind
 // the service's UI port.
 func findPod(ctx context.Context, clients kubernetes.Interface, t Target) (*corev1.Pod, int32, error) {
-	svc, err := clients.CoreV1().Services(t.Namespace).Get(ctx, t.Service, metav1.GetOptions{})
-	if apierrors.IsNotFound(err) {
-		return nil, 0, fmt.Errorf("no service %s in namespace %s of %s - set namespace and service in the config if the operator is installed under other names",
-			t.Service, t.Namespace, t.Context)
-	}
+	svc, err := findService(ctx, clients, t)
 	if err != nil {
-		return nil, 0, fmt.Errorf("finding the operator in %s: %w", t.Context, err)
+		return nil, 0, err
 	}
 	if len(svc.Spec.Selector) == 0 || len(svc.Spec.Ports) == 0 {
-		return nil, 0, fmt.Errorf("service %s/%s selects no pods or has no ports", t.Namespace, t.Service)
+		return nil, 0, fmt.Errorf("service %s/%s selects no pods or has no ports", svc.Namespace, svc.Name)
 	}
 	// The chart names the UI's port http; webhook and metrics may sit beside it.
 	port := svc.Spec.Ports[0]
-	if i := slices.IndexFunc(svc.Spec.Ports, func(p corev1.ServicePort) bool { return p.Name == "http" }); i >= 0 {
+	if i := slices.IndexFunc(svc.Spec.Ports, isHTTP); i >= 0 {
 		port = svc.Spec.Ports[i]
 	}
 	pods, err := clients.CoreV1().Pods(t.Namespace).List(ctx, metav1.ListOptions{

@@ -14,17 +14,38 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const (
-	DefaultNamespace = "renovate-operator"
-	// The chart names the service <release>-<chart>.
-	DefaultService = "renovate-operator-renovate-operator"
-)
+const DefaultNamespace = "renovate-operator"
 
-// Config says which operator to talk to.
+// Config says which operator to talk to. An empty Service means find it.
 type Config struct {
 	Context   string `yaml:"context"`
 	Namespace string `yaml:"namespace"`
 	Service   string `yaml:"service"`
+	// Clusters holds what differs in one context, keyed by its name.
+	Clusters map[string]Cluster `yaml:"clusters"`
+}
+
+// Cluster overrides the top-level settings in one context.
+type Cluster struct {
+	Namespace string `yaml:"namespace"`
+	Service   string `yaml:"service"`
+}
+
+// For returns the namespace and service to use in the named context.
+func (c Config) For(context string) (namespace, service string) {
+	namespace, service = c.Namespace, c.Service
+	if o, ok := c.Clusters[context]; ok {
+		if o.Namespace != "" {
+			namespace = o.Namespace
+		}
+		if o.Service != "" {
+			service = o.Service
+		}
+	}
+	if namespace == "" {
+		namespace = DefaultNamespace
+	}
+	return namespace, service
 }
 
 // Path is the default config file: $XDG_CONFIG_HOME/renovate/config.yaml.
@@ -49,12 +70,6 @@ func Load(path string) (Config, error) {
 	case !explicit && errors.Is(err, fs.ErrNotExist):
 	default:
 		return c, fmt.Errorf("config: %w", err)
-	}
-	if c.Namespace == "" {
-		c.Namespace = DefaultNamespace
-	}
-	if c.Service == "" {
-		c.Service = DefaultService
 	}
 	return c, nil
 }
