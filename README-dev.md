@@ -1,12 +1,52 @@
 # renovate - Developer Notes
 
 - [renovate - Developer Notes](#renovate---developer-notes)
+  - [Data Model](#data-model)
+    - [The Config File](#the-config-file)
+    - [What the Operator Holds](#what-the-operator-holds)
+    - [What the CLI Works Out](#what-the-cli-works-out)
   - [Layout](#layout)
   - [Rules](#rules)
   - [Decisions](#decisions)
   - [Tasks](#tasks)
   - [Releasing](#releasing)
   - [Dependencies](#dependencies)
+
+## Data Model
+The CLI saves nothing on your machine. It reads one config file, which you write by hand, then asks the operator for everything else each time, so what it shows is as fresh as the operator's own record.
+
+### The Config File
+`$XDG_CONFIG_HOME/renovate/config.yaml` (`~/.config/renovate/config.yaml`) or the file given with `--config`. A key it doesn't know is an error:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `context` | none | the kubeconfig context to use |
+| `namespace` | `renovate-operator` | where the operator runs |
+| `service` | found | the operator's Service, only when it can't be found |
+| `clusters` | none | context name -> `namespace` and `service`, for contexts that differ from the two above |
+
+### What the Operator Holds
+The types are in `internal/operator/types.go`. A job has many repos and a repo can be in more than one job. For each repo the operator keeps only its state and its last run, so there is no history to show:
+
+| Type | Identified by | Main fields |
+| --- | --- | --- |
+| `Job` (a RenovateJob in the cluster) | namespace and name | schedule and next run, platform, whether it's accepted and suspended, the state of its last discovery, its repos |
+| `Repo` (the API's "project") | name, within a job | state, when that last changed, how long the run took, its result, `PRActivity`, `LogIssues` and a queued run's `RunOptions` |
+| `PRActivity` | one for each repo | how many PRs the last normal run created, updated, merged, left unchanged or held for approval, with a list of them: branch, number, title and action |
+| `LogIssues` | one for each repo | how many warnings and errors the last normal run logged, with the distinct messages |
+| `RunOptions` | one for each queued run | dry run and the branch to run against |
+| log | one for each repo | the latest run's lines as JSON, until the next run or its pod goes |
+
+A repo's state is `scheduled` (queued), `running`, `completed`, `failed` or `cancelled`. A dry run changes the state and the time, but leaves the result, PRs and log issues as the last normal run's.
+
+### What the CLI Works Out
+These aren't in the operator's answer. They are worked out for each command and never kept:
+
+| What | From |
+| --- | --- |
+| findings: what needs attention, `serious` or `minor` | the job, the repo's state, its log issues and its PRs ([attention.go](internal/attention/attention.go)) |
+| a missed run | the job's cron schedule against when the repo's state last changed |
+| a PR's URL | the job's platform and endpoint, as the API gives only the number |
 
 ## Layout
 ```
