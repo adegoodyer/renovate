@@ -213,7 +213,7 @@ renovate logs adegoodyer/mrm --json     # the raw log, one JSON object a line
 - operators with their own login (OIDC, GitHub) aren't supported
 
 ## Contributing
-- bug reports and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md), and [README-dev.md](README-dev.md) for how it is built
+- bug reports and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) and [README-dev.md](README-dev.md) for how it is built and [docs/adr](docs/adr/README.md) for why
 - report a security vulnerability privately, as [SECURITY.md](SECURITY.md) says, not in a public issue
 
 ## License

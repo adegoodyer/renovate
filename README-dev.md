@@ -3,6 +3,7 @@
 - [renovate - Developer Notes](#renovate---developer-notes)
   - [Layout](#layout)
   - [Rules](#rules)
+  - [Decisions](#decisions)
   - [Tasks](#tasks)
   - [Releasing](#releasing)
   - [Dependencies](#dependencies)
@@ -36,6 +37,9 @@ tools/                go.mod of its own that pins govulncheck
 - **Say job and repo** - the API's "project" is a repo. Only `internal/operator` knows
 - **Clean text from PRs and logs** (`term.Clean`) before printing it
 - every user-visible change gets a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md)
+
+## Decisions
+The reasons behind the design are in [docs/adr](docs/adr/README.md), one short file for each choice that had an alternative. Read the one for an area before changing it and add a new one (rather than editing an accepted one) when a decision changes.
 
 ## Tasks
 ```bash
